@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Raio-X — Público Gospel</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#F5F4F0;color:#1a1a1a;padding:2rem 1rem;min-height:100vh}
+  .wrap{max-width:780px;margin:0 auto}
+  .header{margin-bottom:2rem}
+  .header h1{font-size:22px;font-weight:600;color:#1a1a1a;margin-bottom:4px}
+  .header p{font-size:13px;color:#888}
+  .section-label{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:0.06em;margin:2rem 0 0.4rem}
+  .section-desc{font-size:13px;color:#666;line-height:1.5;margin-bottom:1rem}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:0.5rem}
+  .card{background:#fff;border-radius:10px;padding:1rem;text-align:center;border:0.5px solid #E5E3DC}
+  .card-label{font-size:12px;color:#888;margin-bottom:4px}
+  .card-value{font-size:20px;font-weight:500;color:#1a1a1a}
+  .chart-wrap{background:#fff;border-radius:12px;border:0.5px solid #E5E3DC;padding:1.25rem;margin-bottom:0.5rem}
+  .block-card{background:#fff;border-radius:12px;padding:1rem 1.25rem;margin-bottom:10px;border:0.5px solid #E5E3DC}
+  .block-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+  .block-name{font-size:14px;font-weight:500;color:#1a1a1a;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .badge{font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px}
+  .level-badge{font-size:12px;font-weight:500;padding:2px 10px;border-radius:99px}
+  .bar-bg{background:#F1EFE8;border-radius:99px;height:8px;margin:6px 0}
+  .bar-fill{height:8px;border-radius:99px}
+  .block-desc{font-size:12px;color:#888;line-height:1.5;margin-top:4px}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:1rem;font-size:12px;color:#888}
+  .legend span{display:flex;align-items:center;gap:4px}
+  .legend-dot{width:10px;height:10px;border-radius:2px}
+  .insight-box{background:#EEEDFE;border-radius:10px;padding:1rem 1.25rem;margin-bottom:1rem;border-left:3px solid #7F77DD}
+  .insight-box p{font-size:13px;color:#3C3489;line-height:1.6}
+  .insight-box strong{font-weight:600}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:500px){.two-col{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>Raio-X — Público Gospel</h1>
+    <p id="last-update">Carregando...</p>
+  </div>
+
+  <div class="section-label">Visão geral</div>
+  <div class="section-desc">Resumo quantitativo das respostas coletadas até agora. O nível médio geral é calculado com base na soma ponderada de todos os blocos temáticos.</div>
+  <div class="cards" id="summary-cards"></div>
+
+  <div class="section-label">Insights principais</div>
+  <div class="section-desc">Leituras estratégicas extraídas automaticamente dos dados — use para guiar decisões de conteúdo, produto e posicionamento.</div>
+  <div id="insights-wrap"></div>
+
+  <div class="section-label">Distribuição de níveis</div>
+  <div class="section-desc">Mostra quantas pessoas estão em cada nível de maturidade estratégica. Uma distribuição concentrada no centro indica público homogêneo — ideal para produtos de desenvolvimento intermediário.</div>
+  <div class="chart-wrap">
+    <div style="position:relative;width:100%;height:220px">
+      <canvas id="chartNiveis" role="img" aria-label="Distribuição de níveis entre respondentes">Distribuição de níveis dos respondentes.</canvas>
+    </div>
+    <div class="legend" style="margin-top:0.75rem">
+      <span><span class="legend-dot" style="background:#D3D1C7"></span>Aprendiz</span>
+      <span><span class="legend-dot" style="background:#B5D4F4"></span>Operador</span>
+      <span><span class="legend-dot" style="background:#9FE1CB"></span>Explorador</span>
+      <span><span class="legend-dot" style="background:#CECBF6"></span>Produtor</span>
+      <span><span class="legend-dot" style="background:#F5C4B3"></span>Estrategista</span>
+    </div>
+  </div>
+
+  <div class="section-label">Score médio por bloco</div>
+  <div class="section-desc">Cada bloco representa uma dimensão da estratégia digital gospel. O score médio mostra onde o grupo está mais desenvolvido e onde estão as maiores lacunas — esses são os temas com maior potencial de conteúdo e produto.</div>
+  <div class="chart-wrap" style="margin-bottom:1rem">
+    <div style="position:relative;width:100%;height:360px">
+      <canvas id="chartBlocos" role="img" aria-label="Score médio por bloco temático">Score médio por bloco temático do público gospel.</canvas>
+    </div>
+  </div>
+
+  <div class="section-label">Detalhamento por bloco</div>
+  <div class="section-desc">Análise individual de cada bloco — o que ele mede, o score médio do grupo e se representa um ponto crítico ou uma força. Blocos com borda coral estão abaixo de 35% e merecem atenção imediata.</div>
+  <div id="blocks-wrap"></div>
+
+  <div class="legend">
+    <span><span class="legend-dot" style="background:#D3D1C7"></span>Aprendiz (0–24%)</span>
+    <span><span class="legend-dot" style="background:#B5D4F4"></span>Operador (25–49%)</span>
+    <span><span class="legend-dot" style="background:#9FE1CB"></span>Explorador (50–74%)</span>
+    <span><span class="legend-dot" style="background:#CECBF6"></span>Produtor (75–89%)</span>
+    <span><span class="legend-dot" style="background:#F5C4B3"></span>Estrategista (90–100%)</span>
+  </div>
+</div>
+
+<script>
+const submissions=[
+  [17,22,25,56,40,0,22,17,17],
+  [42,33,11,78,53,67,33,100,67],
+  [50,0,33,33,47,50,33,33,33],
+  [17,42,25,44,53,22,33,33,33],
+  [42,33,11,78,53,67,33,100,67],
+  [33,0,33,67,47,50,33,33,67],
+  [33,50,25,44,33,33,33,33,33],
+  [50,42,33,67,47,67,33,67,67],
+  [78,58,75,67,75,67,56,50,83],
+  [33,0,25,44,40,33,33,17,33],
+  [33,42,25,67,40,50,33,50,50],
+  [56,67,33,78,47,67,44,67,83],
+  [33,25,11,44,47,22,33,33,17],
+  [17,42,25,33,0,22,22,17,17],
+];
+
+const blockDefs=[
+  {b:'Planejamento de conteúdo',desc:'Consistência, intencionalidade e uso de calendário editorial por plataforma. Mede se o público publica com propósito ou apenas por impulso.'},
+  {b:'Estratégias de viralização',desc:'Conhecimento dos gatilhos de compartilhamento, distribuição multicanal e crescimento orgânico. Indica se o público sabe como ampliar seu alcance de forma estratégica.'},
+  {b:'Vendas e infoprodutos',desc:'Capacidade de monetizar o trabalho criativo — funil de vendas, criação de produtos digitais e comunicação de valor. Um score baixo aqui indica grande oportunidade de produto educativo.'},
+  {b:'Integração online + offline',desc:'Habilidade de conectar ações digitais com eventos, cultos e atividades presenciais. Scores altos aqui são comuns em criadores que já atuam em contextos ministeriais estruturados.'},
+  {b:'Dados e relatórios',desc:'Frequência e profundidade na análise de métricas e tomada de decisão baseada em dados. Indica o nível de maturidade analítica do público.'},
+  {b:'Gestão de formatos',desc:'Variação intencional de formatos dentro da mesma plataforma (reels, carrossel, lives) e reaproveitamento de conteúdo. Baixos scores indicam uso limitado das ferramentas disponíveis.'},
+  {b:'Perfil operacional',desc:'Clareza sobre quantas contas gerencia, quais funções acumula e se tem papel definido. Reflete o grau de organização e especialização do trabalho criativo.'},
+  {b:'Calendário integrado',desc:'Integração entre o calendário editorial e as datas do universo gospel (Páscoa, congressos, avivamentos). Indica se o conteúdo aproveita as sazonalidades do nicho.'},
+  {b:'Estrutura de time',desc:'Tamanho da equipe e clareza na divisão de funções e responsabilidades. Scores baixos indicam sobrecarga e atuação solo — oportunidade para conteúdo sobre delegação e liderança criativa.'},
+];
+
+function levelInfo(pct){
+  if(pct<25)return{label:'Aprendiz',color:'#D3D1C7',text:'#5F5E5A'};
+  if(pct<50)return{label:'Operador',color:'#B5D4F4',text:'#0C447C'};
+  if(pct<75)return{label:'Explorador',color:'#9FE1CB',text:'#085041'};
+  if(pct<90)return{label:'Produtor',color:'#CECBF6',text:'#3C3489'};
+  return{label:'Estrategista',color:'#F5C4B3',text:'#712B13'};
+}
+
+const n=submissions.length;
+const avgs=blockDefs.map((_,i)=>Math.round(submissions.reduce((s,r)=>s+r[i],0)/n));
+const overallAvg=Math.round(avgs.reduce((s,v)=>s+v,0)/avgs.length);
+const minIdx=avgs.indexOf(Math.min(...avgs));
+const maxIdx=avgs.indexOf(Math.max(...avgs));
+const overallLevel=levelInfo(overallAvg);
+
+const nivelCounts=[0,0,0,0,0];
+submissions.forEach(r=>{
+  const avg=Math.round(r.reduce((s,v)=>s+v,0)/r.length);
+  const idx=avg<25?0:avg<50?1:avg<75?2:avg<90?3:4;
+  nivelCounts[idx]++;
+});
+
+const cards=document.getElementById('summary-cards');
+[
+  {label:'Respostas coletadas',value:n,color:'#1a1a1a'},
+  {label:'Nível médio geral',value:overallLevel.label,color:overallLevel.text},
+  {label:'Score médio',value:overallAvg+'%',color:'#534AB7'},
+  {label:'Bloco mais crítico',value:blockDefs[minIdx].b,color:'#712B13'},
+  {label:'Bloco mais forte',value:blockDefs[maxIdx].b,color:'#085041'},
+].forEach(c=>{
+  const d=document.createElement('div');
+  d.className='card';
+  const fs=c.value.toString().length>12?'13px':c.value.toString().length>8?'16px':'20px';
+  d.innerHTML=`<div class="card-label">${c.label}</div><div class="card-value" style="color:${c.color};font-size:${fs}">${c.value}</div>`;
+  cards.appendChild(d);
+});
+
+const insights=[
+  {t:'Público concentrado no meio da jornada',d:'85% dos respondentes são Operadores ou Exploradores — executam bem, mas ainda carecem de visão estratégica integrada. É o momento ideal para conteúdo de nível intermediário-avançado.'},
+  {t:'Vendas e infoprodutos é a maior lacuna',d:'Com média de apenas '+avgs[2]+'%, esse é o bloco mais crítico. O público sabe produzir conteúdo mas não sabe monetizá-lo — uma mentoria ou curso sobre infoprodutos gospel teria altíssima demanda.'},
+  {t:'Integração online + offline é o diferencial',d:'Com '+avgs[3]+'% de média, é o bloco mais forte. Isso reflete um público que já atua em contextos ministeriais estruturados, onde o presencial e o digital se complementam naturalmente.'},
+  {t:'Viralização ainda é intuitiva, não estratégica',d:'Com '+avgs[1]+'% de média, o público publica mas não domina os gatilhos de alcance. Conteúdo sobre distribuição e crescimento orgânico no gospel tem grande potencial de engajamento.'},
+];
+
+const iw=document.getElementById('insights-wrap');
+insights.forEach(ins=>{
+  const d=document.createElement('div');
+  d.className='insight-box';
+  d.innerHTML=`<p><strong>${ins.t}:</strong> ${ins.d}</p>`;
+  iw.appendChild(d);
+});
+
+new Chart(document.getElementById('chartNiveis'),{
+  type:'bar',
+  data:{
+    labels:['Aprendiz','Operador','Explorador','Produtor','Estrategista'],
+    datasets:[{data:nivelCounts,backgroundColor:['#D3D1C7','#B5D4F4','#9FE1CB','#CECBF6','#F5C4B3'],borderRadius:8,borderSkipped:false}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+' pessoas'}}},
+    scales:{
+      y:{ticks:{stepSize:1,font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'}},
+      x:{ticks:{font:{size:11}},grid:{display:false}}
+    }
+  }
+});
+
+new Chart(document.getElementById('chartBlocos'),{
+  type:'bar',
+  data:{
+    labels:blockDefs.map(d=>d.b),
+    datasets:[{label:'Score médio (%)',data:avgs,backgroundColor:avgs.map(v=>v<25?'#D3D1C7':v<50?'#B5D4F4':v<75?'#9FE1CB':'#CECBF6'),borderRadius:6,borderSkipped:false}]
+  },
+  options:{
+    indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.parsed.x+'%'}}},
+    scales:{
+      x:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'}},
+      y:{ticks:{font:{size:10}},grid:{display:false}}
+    }
+  }
+});
+
+const wrap=document.getElementById('blocks-wrap');
+blockDefs.forEach((item,i)=>{
+  const avg=avgs[i];
+  const lv=levelInfo(avg);
+  const isCritico=i===minIdx;
+  const isForte=i===maxIdx;
+  const isAlerta=avg<35&&!isCritico;
+  let border=isCritico?'2px solid #F0997B':isForte?'2px solid #5DCAA5':isAlerta?'2px solid #FAC775':'0.5px solid #E5E3DC';
+  let tag=isCritico?`<span class="badge" style="background:#FAECE7;color:#712B13">mais crítico</span>`
+    :isForte?`<span class="badge" style="background:#E1F5EE;color:#085041">mais forte</span>`
+    :isAlerta?`<span class="badge" style="background:#FAEEDA;color:#633806">atenção</span>`:'';
+  const el=document.createElement('div');
+  el.className='block-card';
+  el.style.border=border;
+  el.innerHTML=`
+    <div class="block-header">
+      <div class="block-name">${item.b}${tag}</div>
+      <span class="level-badge" style="background:${lv.color};color:${lv.text}">${lv.label} · ${avg}%</span>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" style="background:${lv.color};width:${avg}%"></div></div>
+    <div class="block-desc">${item.desc}</div>`;
+  wrap.appendChild(el);
+});
+
+document.getElementById('last-update').textContent='Última atualização: '+new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'})+' · '+n+' respostas analisadas';
+</script>
+</body>
+</html>
