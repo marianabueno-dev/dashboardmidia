@@ -1,4 +1,4 @@
-/* Nossa Casa: agenda, lista de compras, tarefas e mural de avisos, com Firebase. */
+/* Mordomo: agenda, lista de compras, tarefas e mural de avisos, com Firebase. */
 import { initializeApp } from "firebase/app";
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
@@ -41,6 +41,7 @@ const ICONS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   tick: '<path d="m5.5 12.5 4 4L18.5 7.5"/>',
   house: '<path d="M4 11 12 4l8 7v8.5H4z"/><path d="M10 19.5v-5h4v5"/>',
+  mordomo: '<g fill="currentColor" stroke="none"><circle cx="12" cy="7.3" r="1.35"/><rect x="11.35" y="7.6" width="1.3" height="2.4"/><path d="M4.6 17.2a7.4 7.4 0 0 1 14.8 0z"/><rect x="3.4" y="17" width="17.2" height="1.7" rx=".85"/><rect x="11" y="18.4" width="2" height="1.4"/><rect x="2.8" y="19.6" width="18.4" height="2.1" rx="1.05"/></g><path d="M12 1.6v2.2M6.3 3.7l1.5 1.4M17.7 3.7l-1.5 1.4"/><path d="M7.6 13.6a4.9 4.9 0 0 1 2.3-2.9" style="stroke:var(--hero-b);stroke-width:1.1"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   share: '<path d="M12 3.5v11M8 7l4-3.5L16 7"/><path d="M6.5 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/>',
@@ -166,11 +167,11 @@ const saveConfig = (members, admins = S.admins) => run(setDoc(doc(db, "casa", "c
 
 /* ---------- telas fora do app ---------- */
 function screen(inner) {
-  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("house", 34)}</div><h1>Nossa Casa</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora aqui.</p></div><div class="card gate-card">${inner}</div></section>`;
+  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora aqui.</p></div><div class="card gate-card">${inner}</div></section>`;
 }
 function viewGate() {
   const p = S.phase;
-  if (p === "setup") return screen(`<h2>Falta configurar o Firebase</h2><p>Abra o arquivo <b>public/firebase-config.js</b> e cole os dados do seu projeto. O passo a passo está no README.</p>`);
+  if (p === "setup") return screen(`<h2>Falta configurar o Firebase</h2><p>Abra o arquivo <b>firebase-config.js</b> (na pasta do app) e cole os dados do seu projeto Firebase. O passo a passo está no LEIA-ME.</p>`);
   if (p === "boot" || p === "checking") return screen(`<p class="center muted">Carregando a casa…</p>`);
   if (p === "signedout") return screen(`<h2>Entrar</h2><p>Use a sua conta Google. Só quem foi cadastrado na casa consegue ver os dados.</p>
     <button class="btn google" data-act="login">${googleG()} Entrar com Google</button>`);
@@ -396,9 +397,9 @@ function notifSheet() {
   const sup = S.push.support, perm = S.push.permission;
   let status;
   if (sup === "checking") status = `<div class="notice-bar">${ic("info", 18)}<div>Verificando o aparelho…</div></div>`;
-  else if (sup === "ios-install") status = `<div class="notice-bar">${ic("info", 18)}<div><b>No iPhone, instale o app primeiro.</b> No Safari, toque em ${ic("share", 16)} <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Abra o Nossa Casa pelo ícone e volte aqui. (Precisa do iOS 16.4 ou mais novo.)</div></div>`;
+  else if (sup === "ios-install") status = `<div class="notice-bar">${ic("info", 18)}<div><b>No iPhone, instale o app primeiro.</b> No Safari, toque em ${ic("share", 16)} <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Abra o Mordomo pelo ícone e volte aqui. (Precisa do iOS 16.4 ou mais novo.)</div></div>`;
   else if (sup === "unsupported") status = `<div class="notice-bar warn">${ic("info", 18)}<div>Este navegador não recebe notificações. No Android, use o Chrome. No iPhone, use o Safari e instale o app na Tela de Início.</div></div>`;
-  else if (perm === "denied") status = `<div class="notice-bar warn">${ic("info", 18)}<div>As notificações foram bloqueadas neste aparelho. Libere nas configurações do navegador (ou do iPhone, em Ajustes › Notificações › Nossa Casa) e volte aqui.</div></div>`;
+  else if (perm === "denied") status = `<div class="notice-bar warn">${ic("info", 18)}<div>As notificações foram bloqueadas neste aparelho. Libere nas configurações do navegador (ou do iPhone, em Ajustes › Notificações › Mordomo) e volte aqui.</div></div>`;
   else if (pushOn()) status = `<div class="notice-bar ok">${ic("tick", 18)}<div><b>Ativadas neste aparelho.</b> Você recebe o que estiver ligado abaixo.</div></div>`;
   else status = `<div class="notice-bar">${ic("bell", 18)}<div>Ative para receber avisos neste celular, mesmo com o app fechado.</div></div>`;
 
@@ -505,7 +506,7 @@ async function swRegistration() {
 }
 async function saveToken(token) {
   S.push.token = token; lsSet("casa.token", token);
-  await setDoc(doc(db, "tokens", uid()), { tokens: arrayUnion(token), email: myEmail(), updatedAt: Date.now() }, { merge: true });
+  await setDoc(doc(db, "tokens", uid()), { tokens: arrayUnion(token), email: myEmail(), origin: location.origin, updatedAt: Date.now() }, { merge: true });
 }
 async function enablePush() {
   if (S.push.busy) return;

@@ -1,5 +1,5 @@
 {
-  "name": "nossa-casa",
+  "name": "mordomo",
   "private": true,
   "description": "App da casa: agenda, lista de compras, tarefas e mural, com notificações (Firebase).",
   "scripts": {

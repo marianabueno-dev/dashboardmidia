@@ -1,5 +1,5 @@
 /**
- * Nossa Casa: notificações push.
+ * Mordomo: notificações push.
  *
  * Cada função escuta uma coleção do Firestore e manda uma notificação para os
  * celulares dos moradores (menos para quem fez a ação), respeitando o que cada
@@ -62,25 +62,26 @@ async function notify({ kind, actorUid, title, body, hash, cfg }) {
     if (!v.email || !cfg.emails.includes(String(v.email).toLowerCase())) return; // só moradores atuais
     const prefs = { ...DEFAULT_PREFS, ...(v.prefs || {}) };
     if (!prefs[kind]) return;
+    // Endereço onde a pessoa usa o app (Netlify, Firebase Hosting…), para o toque na notificação abrir o app certo.
+    const origin = typeof v.origin === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v.origin) ? v.origin : APP_URL;
     for (const token of Array.isArray(v.tokens) ? v.tokens : []) {
-      if (typeof token === "string" && token) targets.push({ ref: d.ref, token });
+      if (typeof token === "string" && token) targets.push({ ref: d.ref, token, origin });
     }
   });
   if (!targets.length) return;
 
-  const link = `${APP_URL}/#${hash}`;
   const messages = targets.map((t) => ({
     token: t.token,
     notification: { title, body },
     data: { kind, hash },
     webpush: {
       notification: {
-        icon: `${APP_URL}/icons/icon-192.png`,
-        badge: `${APP_URL}/icons/badge-96.png`,
+        icon: `${t.origin}/icons/icon-192.png`,
+        badge: `${t.origin}/icons/badge-96.png`,
         tag: kind,
         renotify: true,
       },
-      fcmOptions: { link },
+      fcmOptions: { link: `${t.origin}/#${hash}` },
     },
   }));
 

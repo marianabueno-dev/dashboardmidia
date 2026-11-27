@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Nossa Casa: só quem está cadastrado como morador (pelo e-mail da conta Google) lê e escreve.
+// Mordomo: só quem está cadastrado como morador (pelo e-mail da conta Google) lê e escreve.
 // A primeira pessoa que entrar no app "cria a casa" e vira administradora:
 // só ela (e outras pessoas que ela tornar administradoras) pode adicionar ou remover moradores.
 service cloud.firestore {

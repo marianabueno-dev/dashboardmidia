@@ -4,7 +4,7 @@ import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
 
 importScripts("/firebase-config.js");
 
-const CACHE = "nossa-casa-v1";
+const CACHE = "mordomo-v1";
 const SHELL = ["/", "/index.html", "/app.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 try {
