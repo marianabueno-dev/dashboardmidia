@@ -6,6 +6,8 @@ import { getMessaging } from "firebase-admin/messaging";
 import BUNDLED_WEB_CONFIG from "./web-config.mjs";
 
 const env = (k) => (globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? "");
+/** Banco Firestore usado pelo app (o console permite criar com outro nome além de "(default)"). */
+export const DATABASE_ID = env("FIRESTORE_DATABASE_ID") || BUNDLED_WEB_CONFIG.databaseId || "(default)";
 
 let cached = null;
 /** Retorna {app, auth, db, messaging, projectId, token()} ou null se a chave do Firebase ainda não foi configurada. */
@@ -22,7 +24,8 @@ export function firebase() {
     projectId: sa.project_id,
     clientEmail: sa.client_email,
     auth: getAuth(app),
-    db: getFirestore(app),
+    databaseId: DATABASE_ID,
+    db: getFirestore(app, DATABASE_ID),
     messaging: getMessaging(app),
     async token() { return (await credential.getAccessToken()).access_token; },
   };

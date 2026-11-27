@@ -7,4 +7,6 @@ export default {
   storageBucket: "mordomo-8b0a9.firebasestorage.app",
   messagingSenderId: "786366222372",
   appId: "1:786366222372:web:8da5c623f0b27593ff48b1",
+  // Nome do banco Firestore criado no console (o padrão do Firebase seria "(default)").
+  databaseId: "mordomo",
 };

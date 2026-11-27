@@ -63,6 +63,7 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 /* ---------- Firebase ---------- */
 const CFG = self.FIREBASE_CONFIG || {};
 const VAPID = self.FIREBASE_VAPID_KEY || "";
+const DB_ID = typeof CFG.databaseId === "string" && CFG.databaseId ? CFG.databaseId : "(default)";
 const CONFIGURED = typeof CFG.apiKey === "string" && CFG.apiKey.length > 10 && !CFG.apiKey.startsWith("COLE");
 const EMU = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("emu");
 let app, auth, db, swReg = null, messaging = null;
@@ -71,9 +72,9 @@ if (CONFIGURED) {
   auth = getAuth(app);
   auth.languageCode = "pt";
   try {
-    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }, DB_ID);
   } catch {
-    db = initializeFirestore(app, {});
+    db = initializeFirestore(app, {}, DB_ID);
   }
   if (EMU) {
     connectAuthEmulator(auth, `http://${location.hostname}:9099`, { disableWarnings: true });

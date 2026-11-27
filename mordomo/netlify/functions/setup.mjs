@@ -3,11 +3,8 @@
  *   banco Firestore, regras de segurança, app da Web, login com Google e domínio autorizado.
  * Cada passo é idempotente: rodar de novo não estraga nada.
  */
-import { getSecurityRules } from "firebase-admin/security-rules";
 import { firebase, gapi, webConfig, json } from "../../server/admin.mjs";
 import RULES from "../../server/rules.mjs";
-
-const LOCATION = "southamerica-east1";
 
 export default async (req) => {
   const out = { steps: {} };
@@ -24,30 +21,39 @@ export default async (req) => {
     step("appWeb", !!w.config, w.config ? `ok (${w.source})` : w.error);
   } catch (e) { step("appWeb", false, e.message); }
 
-  // Banco Firestore
-  const dbUrl = `https://firestore.googleapis.com/v1/projects/${fb.projectId}/databases/(default)`;
+  // Banco Firestore (lido com a chave do servidor, que ignora as regras)
   let dbOk = false;
-  const got = await gapi(fb, "GET", dbUrl);
-  if (got.ok) { dbOk = true; step("banco", true, `já existe (${got.data.locationId})`); }
-  else if (got.status === 404) {
-    const made = await gapi(fb, "POST", `https://firestore.googleapis.com/v1/projects/${fb.projectId}/databases?databaseId=(default)`, { locationId: LOCATION, type: "FIRESTORE_NATIVE" });
-    if (made.ok) {
-      for (let i = 0; i < 20 && !dbOk; i++) { await new Promise((r) => setTimeout(r, 2000)); dbOk = (await gapi(fb, "GET", dbUrl)).ok; }
-      step("banco", dbOk, dbOk ? `criado em ${LOCATION}` : "criação em andamento; rode de novo em 1 minuto");
-    } else step("banco", false, `${made.status} ${made.data?.error?.message || ""}`);
-  } else if (/has not been used|is disabled|SERVICE_DISABLED/i.test(JSON.stringify(got.data || ""))) {
-    step("banco", false, "Crie o banco no console: Firestore Database › Criar banco de dados › local southamerica-east1 (São Paulo) › modo produção. Depois abra esta página de novo.");
-  } else step("banco", false, `${got.status} ${got.data?.error?.message || ""}`);
+  try {
+    await fb.db.doc("casa/_ping").get();
+    dbOk = true;
+    step("banco", true, `banco "${fb.databaseId}" encontrado`);
+  } catch (e) {
+    step("banco", false, /NOT_FOUND|does not exist/i.test(e.message)
+      ? `O banco "${fb.databaseId}" não existe. Crie em Firestore Database › Criar banco de dados (ID: ${fb.databaseId}, modo produção).`
+      : e.message);
+  }
 
-  // Regras de segurança
+  // Regras de segurança, publicadas no banco do app
   if (dbOk) {
     try {
-      const rules = getSecurityRules(fb.app);
-      let current = null;
-      try { current = await rules.getFirestoreRuleset(); } catch {}
-      const same = current && current.source?.[0]?.content?.trim() === RULES.trim();
+      const api = `https://firebaserules.googleapis.com/v1/projects/${fb.projectId}`;
+      const releaseName = `projects/${fb.projectId}/releases/cloud.firestore${fb.databaseId === "(default)" ? "" : "/" + fb.databaseId}`;
+      const cur = await gapi(fb, "GET", `https://firebaserules.googleapis.com/v1/${releaseName}`);
+      let same = false;
+      if (cur.ok && cur.data?.rulesetName) {
+        const rs = await gapi(fb, "GET", `https://firebaserules.googleapis.com/v1/${cur.data.rulesetName}`);
+        same = rs.ok && rs.data?.source?.files?.[0]?.content?.trim() === RULES.trim();
+      }
       if (same) step("regras", true, "já publicadas");
-      else { await rules.releaseFirestoreRulesetFromSource(RULES); step("regras", true, "publicadas"); }
+      else {
+        const made = await gapi(fb, "POST", `${api}/rulesets`, { source: { files: [{ name: "firestore.rules", content: RULES }] } });
+        if (!made.ok) throw new Error(`criar regras: ${made.status} ${made.data?.error?.message || ""}`);
+        const rel = cur.ok
+          ? await gapi(fb, "PATCH", `https://firebaserules.googleapis.com/v1/${releaseName}`, { release: { name: releaseName, rulesetName: made.data.name } })
+          : await gapi(fb, "POST", `${api}/releases`, { name: releaseName, rulesetName: made.data.name });
+        if (!rel.ok) throw new Error(`publicar regras: ${rel.status} ${rel.data?.error?.message || ""}`);
+        step("regras", true, "publicadas");
+      }
     } catch (e) { step("regras", false, e.message); }
   } else step("regras", false, "precisa do banco primeiro");
 
