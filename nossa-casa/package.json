@@ -1,0 +1,13 @@
+{
+  "name": "nossa-casa",
+  "private": true,
+  "description": "App da casa: agenda, lista de compras, tarefas e mural, com notificações (Firebase).",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --format=esm --minify --target=es2020 --outfile=public/app.js && esbuild src/sw.js --bundle --format=iife --minify --target=es2020 --outfile=public/firebase-messaging-sw.js",
+    "deploy": "npm run build && firebase deploy"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.4.0"
+  }
+}
