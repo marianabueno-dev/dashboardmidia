@@ -28,13 +28,13 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
 
 ### No Firebase (console.firebase.google.com › projeto mordomo-8b0a9)
 
-A configuração do app da Web (apiKey, appId…) já está no código, em `server/web-config.mjs`.
+A configuração do app da Web (apiKey, appId e o nome do banco, `mordomo`) já está no código, em `server/web-config.mjs`.
 
 1. **Ativar o login com Google:** Criação › **Authentication** › **Vamos começar** › **Google** › Ativar › escolha o e-mail de suporte › Salvar.
-2. **Criar o banco:** Criação › **Firestore Database** › **Criar banco de dados** › local **southamerica-east1 (São Paulo)** › modo **produção**.
+2. **Criar o banco:** Criação › **Firestore Database** › **Criar banco de dados** › ID do banco **`mordomo`** › local **southamerica-east1 (São Paulo)** › modo **produção**. Se usar outro ID, troque `databaseId` em `server/web-config.mjs`.
 3. **Gerar a chave do servidor:** ⚙️ Configurações do projeto › **Contas de serviço** › **Gerar nova chave privada**. Isso baixa um arquivo `.json`. Guarde com cuidado: ele dá acesso total ao projeto. Não mande por chat nem por e-mail.
 
-### No Netlify (app.netlify.com › projeto mordomo-casa)
+### No Netlify (app.netlify.com › projeto mordomoapp)
 
 4. Project configuration › **Environment variables** › **Add a variable**:
    - Key: `FIREBASE_SERVICE_ACCOUNT`
@@ -44,13 +44,13 @@ A configuração do app da Web (apiKey, appId…) já está no código, em `serv
 
 ### Ligar tudo
 
-6. Abra **https://mordomo-casa.netlify.app/api/setup**. Essa página confere e arruma sozinha:
+6. Abra **https://mordomoapp.netlify.app/api/setup**. Essa página confere e arruma sozinha:
    - publica as regras de segurança do banco;
    - autoriza o endereço do Netlify no login;
    - confere se o login com Google e o banco estão ativos.
 
    Ela mostra `"tudoPronto": true` quando estiver tudo certo. Se algum passo aparecer com `"ok": false`, a mensagem diz o que falta (normalmente o passo 1 ou o 2).
-7. Abra **https://mordomo-casa.netlify.app**, **entre primeiro com a sua conta** (você vira a administradora) e cadastre os moradores em **Moradores** (toque na sua foto). Depois é só mandar o link para a família.
+7. Abra **https://mordomoapp.netlify.app**, **entre primeiro com a sua conta** (você vira a administradora) e cadastre os moradores em **Moradores** (toque na sua foto). Depois é só mandar o link para a família.
 
 ---
 
