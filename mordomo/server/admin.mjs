@@ -1,0 +1,75 @@
+/* Acesso ao Firebase (Admin SDK) a partir das Netlify Functions do Mordomo. */
+import { initializeApp, cert, getApps } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+
+const env = (k) => (globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? "");
+
+let cached = null;
+/** Retorna {app, auth, db, messaging, projectId, token()} ou null se a chave do Firebase ainda não foi configurada. */
+export function firebase() {
+  if (cached) return cached;
+  const raw = env("FIREBASE_SERVICE_ACCOUNT");
+  if (!raw) return null;
+  let sa;
+  try { sa = JSON.parse(raw); } catch { throw new Error("FIREBASE_SERVICE_ACCOUNT não é um JSON válido"); }
+  const app = getApps()[0] || initializeApp({ credential: cert(sa), projectId: sa.project_id });
+  const credential = app.options.credential;
+  cached = {
+    app,
+    projectId: sa.project_id,
+    clientEmail: sa.client_email,
+    auth: getAuth(app),
+    db: getFirestore(app),
+    messaging: getMessaging(app),
+    async token() { return (await credential.getAccessToken()).access_token; },
+  };
+  return cached;
+}
+
+/** Chamada autenticada às APIs REST do Google com a conta de serviço. */
+export async function gapi(fb, method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${await fb.token()}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text.slice(0, 300) }; }
+  return { status: res.status, ok: res.ok, data };
+}
+
+/** Configuração Web do Firebase (apiKey, appId…). Vem da variável FIREBASE_WEB_CONFIG ou é buscada/criada pela API. */
+let webConfigCache = null;
+export async function webConfig(fb, { create = false } = {}) {
+  const fromEnv = env("FIREBASE_WEB_CONFIG");
+  if (fromEnv) { try { return { config: JSON.parse(fromEnv), source: "env" }; } catch {} }
+  if (webConfigCache) return { config: webConfigCache, source: "api" };
+  if (!fb) return { config: null, source: "none", error: "sem chave do Firebase" };
+  const base = `https://firebase.googleapis.com/v1beta1/projects/${fb.projectId}`;
+  const list = await gapi(fb, "GET", `${base}/webApps`);
+  if (!list.ok) return { config: null, source: "api", error: `listar apps: ${list.status} ${list.data?.error?.message || ""}` };
+  let apps = (list.data?.apps || []).filter((a) => a.state !== "DELETED");
+  if (!apps.length && create) {
+    const op = await gapi(fb, "POST", `${base}/webApps`, { displayName: "Mordomo" });
+    if (!op.ok) return { config: null, source: "api", error: `criar app: ${op.status} ${op.data?.error?.message || ""}` };
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const again = await gapi(fb, "GET", `${base}/webApps`);
+      apps = (again.data?.apps || []).filter((a) => a.state !== "DELETED");
+      if (apps.length) break;
+    }
+  }
+  if (!apps.length) return { config: null, source: "api", error: "nenhum app da Web no projeto" };
+  const app = apps.find((a) => /mordomo/i.test(a.displayName || "")) || apps[0];
+  const cfg = await gapi(fb, "GET", `https://firebase.googleapis.com/v1beta1/${app.name}/config`);
+  if (!cfg.ok) return { config: null, source: "api", error: `ler config: ${cfg.status} ${cfg.data?.error?.message || ""}` };
+  const { apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId } = cfg.data;
+  webConfigCache = { apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId };
+  return { config: webConfigCache, source: "api" };
+}
+
+export const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });

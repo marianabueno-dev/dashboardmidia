@@ -1,0 +1,8 @@
+# Mordomo no Netlify: site estático em public/ + funções (notificações, configuração e /api/setup).
+[build]
+  command = "npm run build"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

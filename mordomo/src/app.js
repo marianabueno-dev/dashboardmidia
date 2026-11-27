@@ -63,7 +63,7 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 /* ---------- Firebase ---------- */
 const CFG = self.FIREBASE_CONFIG || {};
 const VAPID = self.FIREBASE_VAPID_KEY || "";
-const CONFIGURED = typeof CFG.apiKey === "string" && CFG.apiKey && !CFG.apiKey.startsWith("COLE");
+const CONFIGURED = typeof CFG.apiKey === "string" && CFG.apiKey.length > 10 && !CFG.apiKey.startsWith("COLE");
 const EMU = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("emu");
 let app, auth, db, swReg = null, messaging = null;
 if (CONFIGURED) {
@@ -158,8 +158,16 @@ function fail(e) {
 // então não esperamos a confirmação do servidor para seguir.
 const run = (p) => { p.catch(fail); return true; };
 const uid = () => auth.currentUser.uid;
-const add = (col, data) => run(addDoc(collection(db, col), { ...data, uid: uid(), updatedBy: uid(), createdAt: Date.now() }));
-const patch = (col, id, p) => run(updateDoc(doc(db, col, id), { ...p, updatedBy: uid() }));
+// Depois que o servidor confirma, pede para o Netlify avisar os outros moradores.
+async function ping(kind, id) {
+  if (!kind || EMU) return;
+  try {
+    const t = await auth.currentUser.getIdToken();
+    await fetch("/api/notify", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ kind, id }) });
+  } catch (e) { console.warn("notify", e); }
+}
+const add = (col, data, kind) => run(addDoc(collection(db, col), { ...data, uid: uid(), updatedBy: uid(), createdAt: Date.now() }).then((ref) => ping(kind, ref.id)));
+const patch = (col, id, p, kind) => run(updateDoc(doc(db, col, id), { ...p, updatedBy: uid() }).then(() => ping(kind, id)));
 const remove = (col, id) => run(deleteDoc(doc(db, col, id)));
 const saveConfig = (members, admins = S.admins) => run(setDoc(doc(db, "casa", "config"), {
   members, emails: [...new Set(members.map((m) => m.email).filter(Boolean))], admins, updatedAt: Date.now(),
@@ -171,7 +179,7 @@ function screen(inner) {
 }
 function viewGate() {
   const p = S.phase;
-  if (p === "setup") return screen(`<h2>Falta configurar o Firebase</h2><p>Abra o arquivo <b>firebase-config.js</b> (na pasta do app) e cole os dados do seu projeto Firebase. O passo a passo está no LEIA-ME.</p>`);
+  if (p === "setup") return screen(`<h2>Quase lá</h2><p>O Mordomo ainda está sendo ligado ao Firebase. Tente de novo em alguns minutos.</p><button class="btn" onclick="location.reload()">Tentar de novo</button>`);
   if (p === "boot" || p === "checking") return screen(`<p class="center muted">Carregando a casa…</p>`);
   if (p === "signedout") return screen(`<h2>Entrar</h2><p>Use a sua conta Google. Só quem foi cadastrado na casa consegue ver os dados.</p>
     <button class="btn google" data-act="login">${googleG()} Entrar com Google</button>`);
@@ -504,20 +512,21 @@ async function swRegistration() {
   await navigator.serviceWorker.ready;
   return swReg;
 }
+// Sem chave VAPID própria, o Firebase usa a chave padrão dele.
+const tokenOpts = (reg) => (VAPID && !VAPID.startsWith("COLE") ? { vapidKey: VAPID, serviceWorkerRegistration: reg } : { serviceWorkerRegistration: reg });
 async function saveToken(token) {
   S.push.token = token; lsSet("casa.token", token);
   await setDoc(doc(db, "tokens", uid()), { tokens: arrayUnion(token), email: myEmail(), origin: location.origin, updatedAt: Date.now() }, { merge: true });
 }
 async function enablePush() {
   if (S.push.busy) return;
-  if (!VAPID || VAPID.startsWith("COLE")) { toast("Falta a chave VAPID em firebase-config.js (veja o README)."); return; }
   S.push.busy = true; rerender();
   try {
     const perm = await Notification.requestPermission();
     S.push.permission = perm;
     if (perm !== "granted") { toast(perm === "denied" ? "Notificações bloqueadas neste aparelho." : "Notificações não ativadas."); return; }
     const reg = await swRegistration();
-    const token = await getToken(messaging, { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    const token = await getToken(messaging, tokenOpts(reg));
     if (!token) throw new Error("sem token");
     await saveToken(token);
     toast("Notificações ativadas neste aparelho!");
@@ -535,10 +544,10 @@ async function disablePush() {
 }
 // Ao abrir o app com permissão já dada, confirma o token (ele pode mudar com o tempo).
 async function refreshPush() {
-  if (S.push.support !== "ok" || Notification.permission !== "granted" || !VAPID || VAPID.startsWith("COLE")) return;
+  if (S.push.support !== "ok" || Notification.permission !== "granted") return;
   try {
     const reg = await swRegistration();
-    const token = await getToken(messaging, { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    const token = await getToken(messaging, tokenOpts(reg));
     if (token && (token !== S.push.token || !S.myTokens.includes(token))) {
       const old = S.push.token;
       await saveToken(token);
@@ -636,8 +645,8 @@ document.addEventListener("click", async (e) => {
   if (a === "pick-day") { S.sel = t.dataset.d; return render(); }
   if (a === "who") { S.who = t.dataset.v; return render(); }
   if (a === "cfilter") { S.cfilter = t.dataset.v; return render(); }
-  if (a === "toggle-shop") { const it = S.shopping.find((x) => x.id === id); if (it) patch("shopping", id, it.done ? { done: false, boughtBy: "" } : { done: true, boughtBy: meId() }); return; }
-  if (a === "toggle-chore") { const c = S.chores.find((x) => x.id === id); if (c) patch("chores", id, c.done ? { done: false, doneBy: "", doneAt: null } : { done: true, doneBy: meId(), doneAt: Date.now() }); return; }
+  if (a === "toggle-shop") { const it = S.shopping.find((x) => x.id === id); if (it) patch("shopping", id, it.done ? { done: false, boughtBy: "" } : { done: true, boughtBy: meId(), boughtAt: Date.now() }, it.done ? null : "compras"); return; }
+  if (a === "toggle-chore") { const c = S.chores.find((x) => x.id === id); if (c) patch("chores", id, c.done ? { done: false, doneBy: "", doneAt: null } : { done: true, doneBy: meId(), doneAt: Date.now() }, c.done ? null : "tarefas"); return; }
   if (a === "pin") { const n = S.notices.find((x) => x.id === id); if (n) patch("notices", id, { pinned: !n.pinned }); return; }
   if (a === "del") { const col = t.dataset.col; if (COLS.includes(col) && arm(`${col}:${id}`)) remove(col, id); return; }
   if (a === "clear-bought") { if (arm("clear")) { S.shopping.filter((x) => x.done).forEach((i) => remove("shopping", i.id)); toast("Lista limpa"); } return; }
@@ -676,12 +685,12 @@ document.addEventListener("submit", (e) => {
   } else if (k === "shop") {
     const name = g("name").slice(0, 80); if (!name) return;
     f.reset();
-    add("shopping", { name, qty: g("qty").slice(0, 20), done: false, by, boughtBy: "" });
+    add("shopping", { name, qty: g("qty").slice(0, 20), done: false, by, boughtBy: "" }, "lista");
     if (inSheet) { closeSheet(); toast("Adicionado à lista"); } else document.getElementById("shop-name")?.focus();
   } else if (k === "event") {
     const title = g("title").slice(0, 120), date = g("date"); if (!title || !isYmd(date)) return;
     const time = isHm(g("time")) ? g("time") : "";
-    add("events", { title, date, time, who: g("who") || "casa", place: g("place").slice(0, 120), by });
+    add("events", { title, date, time, who: g("who") || "casa", place: g("place").slice(0, 120), by }, "agenda");
     closeSheet(); S.sel = date; const d = parseYmd(date); S.cal = { y: d.getFullYear(), m: d.getMonth() }; render(); toast("Compromisso salvo");
   } else if (k === "chore") {
     const title = g("title").slice(0, 120); if (!title) return;
@@ -691,7 +700,7 @@ document.addEventListener("submit", (e) => {
     const text = g("text").slice(0, 1000); if (!text) return;
     const pinned = fd.get("pinned") === "on";
     f.reset();
-    add("notices", { text, pinned, by });
+    add("notices", { text, pinned, by }, "avisos");
     if (inSheet) closeSheet(); toast("Aviso publicado");
   } else if (k === "member") {
     if (!isAdmin()) return;
