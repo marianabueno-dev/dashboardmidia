@@ -35,6 +35,8 @@ export default async (req) => {
       for (let i = 0; i < 20 && !dbOk; i++) { await new Promise((r) => setTimeout(r, 2000)); dbOk = (await gapi(fb, "GET", dbUrl)).ok; }
       step("banco", dbOk, dbOk ? `criado em ${LOCATION}` : "criação em andamento; rode de novo em 1 minuto");
     } else step("banco", false, `${made.status} ${made.data?.error?.message || ""}`);
+  } else if (/has not been used|is disabled|SERVICE_DISABLED/i.test(JSON.stringify(got.data || ""))) {
+    step("banco", false, "Crie o banco no console: Firestore Database › Criar banco de dados › local southamerica-east1 (São Paulo) › modo produção. Depois abra esta página de novo.");
   } else step("banco", false, `${got.status} ${got.data?.error?.message || ""}`);
 
   // Regras de segurança
@@ -53,7 +55,7 @@ export default async (req) => {
   const authBase = `https://identitytoolkit.googleapis.com/admin/v2/projects/${fb.projectId}`;
   const google = await gapi(fb, "GET", `${authBase}/defaultSupportedIdpConfigs/google.com`);
   step("loginGoogle", google.ok && google.data?.enabled === true,
-    google.ok && google.data?.enabled ? "ativado" : "Ative em Authentication › Método de login › Google");
+    google.ok && google.data?.enabled ? "ativado" : "No console: Authentication › Vamos começar › Google › Ativar › Salvar.");
   const host = new URL(req.url).hostname;
   const conf = await gapi(fb, "GET", `${authBase}/config`);
   if (conf.ok) {

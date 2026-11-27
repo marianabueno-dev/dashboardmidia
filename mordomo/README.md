@@ -28,27 +28,29 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
 
 ### No Firebase (console.firebase.google.com › projeto mordomo-8b0a9)
 
-1. **Ativar o login com Google:** Criação › **Authentication** › Vamos começar › **Google** › Ativar › escolha o e-mail de suporte › Salvar.
-2. **Gerar a chave do servidor:** ⚙️ Configurações do projeto › **Contas de serviço** › **Gerar nova chave privada**. Isso baixa um arquivo `.json`. Guarde esse arquivo com cuidado: ele dá acesso total ao projeto. Não mande por chat nem por e-mail.
+A configuração do app da Web (apiKey, appId…) já está no código, em `server/web-config.mjs`.
+
+1. **Ativar o login com Google:** Criação › **Authentication** › **Vamos começar** › **Google** › Ativar › escolha o e-mail de suporte › Salvar.
+2. **Criar o banco:** Criação › **Firestore Database** › **Criar banco de dados** › local **southamerica-east1 (São Paulo)** › modo **produção**.
+3. **Gerar a chave do servidor:** ⚙️ Configurações do projeto › **Contas de serviço** › **Gerar nova chave privada**. Isso baixa um arquivo `.json`. Guarde com cuidado: ele dá acesso total ao projeto. Não mande por chat nem por e-mail.
 
 ### No Netlify (app.netlify.com › projeto mordomo-casa)
 
-3. Project configuration › **Environment variables** › **Add a variable**:
+4. Project configuration › **Environment variables** › **Add a variable**:
    - Key: `FIREBASE_SERVICE_ACCOUNT`
    - Value: abra o `.json` baixado num editor de texto e cole **o conteúdo inteiro**.
    - Marque **Contains secret values**. O escopo precisa incluir **Functions**.
-4. Publique o site. Se o Netlify já estiver ligado ao GitHub, use **Deploys › Trigger deploy**. Variáveis novas só valem depois de publicar de novo.
+5. Publique o site. Se o Netlify já estiver ligado ao GitHub, use **Deploys › Trigger deploy**. Variáveis novas só valem depois de publicar de novo.
 
 ### Ligar tudo
 
-5. Abra **https://mordomo-casa.netlify.app/api/setup**. Essa página confere e arruma sozinha:
-   - cria o banco Firestore em São Paulo, se ainda não existir;
-   - publica as regras de segurança;
-   - cria o app da Web e a configuração;
-   - autoriza o endereço do Netlify no login.
+6. Abra **https://mordomo-casa.netlify.app/api/setup**. Essa página confere e arruma sozinha:
+   - publica as regras de segurança do banco;
+   - autoriza o endereço do Netlify no login;
+   - confere se o login com Google e o banco estão ativos.
 
-   Ela mostra `"tudoPronto": true` quando estiver tudo certo. Se algum passo aparecer com `"ok": false`, a mensagem diz o que falta (normalmente é o passo 1).
-6. Abra **https://mordomo-casa.netlify.app**, **entre primeiro com a sua conta** (você vira a administradora) e cadastre os moradores em **Moradores** (toque na sua foto). Depois é só mandar o link para a família.
+   Ela mostra `"tudoPronto": true` quando estiver tudo certo. Se algum passo aparecer com `"ok": false`, a mensagem diz o que falta (normalmente o passo 1 ou o 2).
+7. Abra **https://mordomo-casa.netlify.app**, **entre primeiro com a sua conta** (você vira a administradora) e cadastre os moradores em **Moradores** (toque na sua foto). Depois é só mandar o link para a família.
 
 ---
 
@@ -74,5 +76,5 @@ mordomo/
 
 - O Netlify roda `npm run build`, que gera `public/app.js`, o service worker e `server/rules.mjs` (cópia de `firestore.rules`).
 - **Fluxo de uma notificação:** o app salva no Firestore e chama `/api/notify` com o login da pessoa. A função confere que ela é moradora, lê o registro salvo, evita repetição (coleção `notified`) e envia pelo Firebase Cloud Messaging para os aparelhos dos outros (coleção `tokens`).
-- **Variáveis opcionais no Netlify:** `FIREBASE_WEB_CONFIG` (JSON do `firebaseConfig`, se preferir não buscar pela API) e `FIREBASE_VAPID_KEY` (chave push própria; sem ela, o Firebase usa a chave padrão).
+- **Variáveis opcionais no Netlify:** `FIREBASE_WEB_CONFIG` (JSON do `firebaseConfig`, substitui o de `server/web-config.mjs`) e `FIREBASE_VAPID_KEY` (chave push própria; sem ela, o Firebase usa a chave padrão).
 - **Testes locais com emuladores:** `firebase emulators:start --project demo-casa --only auth,firestore,hosting`. Crie um `public/firebase-config.js` de teste (`projectId: "demo-casa"`) e abra `http://127.0.0.1:5000/?emu`. No console do navegador, `__emuLogin("alguem@teste.com")` entra com uma conta falsa.

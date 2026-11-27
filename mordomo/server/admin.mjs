@@ -3,6 +3,7 @@ import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
+import BUNDLED_WEB_CONFIG from "./web-config.mjs";
 
 const env = (k) => (globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? "");
 
@@ -41,11 +42,12 @@ export async function gapi(fb, method, url, body) {
   return { status: res.status, ok: res.ok, data };
 }
 
-/** Configuração Web do Firebase (apiKey, appId…). Vem da variável FIREBASE_WEB_CONFIG ou é buscada/criada pela API. */
+/** Configuração Web do Firebase (apiKey, appId…): variável FIREBASE_WEB_CONFIG, ou a do arquivo web-config.mjs, ou buscada/criada pela API. */
 let webConfigCache = null;
 export async function webConfig(fb, { create = false } = {}) {
   const fromEnv = env("FIREBASE_WEB_CONFIG");
   if (fromEnv) { try { return { config: JSON.parse(fromEnv), source: "env" }; } catch {} }
+  if (BUNDLED_WEB_CONFIG?.apiKey) return { config: BUNDLED_WEB_CONFIG, source: "arquivo" };
   if (webConfigCache) return { config: webConfigCache, source: "api" };
   if (!fb) return { config: null, source: "none", error: "sem chave do Firebase" };
   const base = `https://firebase.googleapis.com/v1beta1/projects/${fb.projectId}`;
