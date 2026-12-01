@@ -14,7 +14,13 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
   - **Completo, R$ 19,90/mês:** lista de compras, tarefas, mural e as notificações dessas partes.
   - Toda casa nova começa com **7 dias do plano completo** (`TRIAL_DAYS` em `netlify/functions/casa.mjs`).
   - O bloqueio vale no banco, não só na tela.
-- **Pagamento:** ainda não está ligado a um provedor. Para liberar uma casa manualmente: Firebase › Firestore (banco `mordomo`) › `casas/{id}` › mude `plan` para `completo`.
+- **Pagamento pela Eduzz:** a assinatura é ligada ao **e-mail da compra**, que deve ser o mesmo da conta Google usada no app.
+  - **Entrega customizada:** URL `https://mordomoapp.netlify.app/api/eduzz`. A venda aprovada (`type=create`) liga o plano. Reembolso, atraso ou cancelamento (`type=remove`, ou contrato com status 3, 4, 7, 9 ou 11) desliga. A origem é conferida pelo campo `edz_cli_origin_secret`, comparado com a variável `EDUZZ_ORIGIN_SECRET` no Netlify.
+  - **Webhook (reforço):** URL `https://mordomoapp.netlify.app/api/eduzz-webhook`, assinado com HMAC-SHA256 no cabeçalho `x-signature`, conferido com a variável `EDUZZ_WEBHOOK_SECRET`. Tratamos `invoice_paid`, `invoice_refunded`, `contract_created` e `contract_updated`.
+  - **Variável `EDUZZ_CHECKOUT_URL`:** é o link de checkout da Eduzz usado no botão "Assinar" do app.
+  - **Se a pessoa comprar antes de criar a casa,** o plano é aplicado quando ela criar. Se quem paga sair da casa, a casa volta para o grátis e a assinatura vai com a pessoa.
+  - **Onde os dados ficam:** as assinaturas são guardadas em `subscriptions/{email}`, que só o servidor lê. A casa guarda apenas o uid de quem paga.
+  - **Para liberar uma casa à mão:** Firestore (banco `mordomo`) › `casas/{id}` › `plan` = `completo`.
 - **Privacidade:** a página `/privacidade.html` explica o uso dos dados. Em Moradores, cada pessoa pode **sair da casa** ou **apagar a conta e os dados**. Quando a última pessoa sai, a casa inteira é apagada.
 - **A primeira casa** (versão antiga, de uma casa só) foi migrada automaticamente no primeiro login, com plano completo.
 - **Notificações:** cada pessoa ativa no sininho e escolhe o que recebe. Ninguém recebe aviso do que ela mesma fez.
@@ -77,6 +83,8 @@ mordomo/
 ├── src/sw.js                  # service worker: notificações e modo offline
 ├── netlify/functions/
 │   ├── casa.mjs               # POST /api/casa: criar casa, entrar com código, sair, apagar conta…
+│   ├── eduzz.mjs               # POST /api/eduzz: entrega customizada da Eduzz (liga/desliga o plano)
+│   ├── eduzz-webhook.mjs       # POST /api/eduzz-webhook: webhook da Eduzz (reforço)
 │   ├── notify.mjs             # POST /api/notify: manda o push para os outros moradores da casa
 │   ├── config.mjs             # GET /firebase-config.js: configuração Web do Firebase
 │   └── setup.mjs              # GET /api/setup: confere e arruma o Firebase

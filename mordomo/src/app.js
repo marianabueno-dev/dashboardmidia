@@ -71,6 +71,7 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 /* ---------- Firebase ---------- */
 const CFG = self.FIREBASE_CONFIG || {};
 const VAPID = self.FIREBASE_VAPID_KEY || "";
+const CHECKOUT = typeof self.MORDOMO_CHECKOUT_URL === "string" && self.MORDOMO_CHECKOUT_URL.startsWith("https://") ? self.MORDOMO_CHECKOUT_URL : "";
 const DB_ID = typeof CFG.databaseId === "string" && CFG.databaseId ? CFG.databaseId : "(default)";
 const CONFIGURED = typeof CFG.apiKey === "string" && CFG.apiKey.length > 10 && !CFG.apiKey.startsWith("COLE");
 const EMU = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("emu");
@@ -556,7 +557,10 @@ function planSheet() {
       <div class="plan"><b>Grátis</b><span class="price">R$ 0</span><ul><li>${ic("tick", 14)} Agenda da casa</li><li>${ic("tick", 14)} Até ${MAX_MEMBERS} pessoas</li></ul></div>
       <div class="plan best"><b>Completo</b><span class="price">${PRICE}<small>/mês</small></span><ul><li>${ic("tick", 14)} Tudo do grátis</li><li>${ic("tick", 14)} Lista de compras</li><li>${ic("tick", 14)} Tarefas da casa</li><li>${ic("tick", 14)} Mural de avisos</li><li>${ic("tick", 14)} Notificações no celular</li></ul></div>
     </div>
-    ${S.casa.plan === "completo" ? "" : `<button class="btn" data-act="subscribe">Assinar o plano completo</button>`}
+    ${S.casa.plan === "completo" ? "" : CHECKOUT
+      ? `<a class="btn" href="${esc(CHECKOUT)}" target="_blank" rel="noopener">Assinar o plano completo</a>
+         <div class="notice-bar">${ic("info", 18)}<div>Na compra, use <b>o mesmo e-mail da sua conta Google</b>${S.user?.email ? `: <b>${esc(S.user.email)}</b>` : ""}. Assim que o pagamento for aprovado, o plano é liberado na sua casa sozinho.</div></div>`
+      : `<button class="btn" data-act="subscribe">Assinar o plano completo</button>`}
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
 }
 function renderSheet() {

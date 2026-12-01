@@ -14,6 +14,7 @@
  */
 import { FieldValue } from "firebase-admin/firestore";
 import { firebase, json } from "../../server/admin.mjs";
+import { applyPendingSubscription, releaseHouseOnLeave } from "../../server/billing.mjs";
 
 export const MAX_MEMBERS = 5;
 export const TRIAL_DAYS = 7;
@@ -57,6 +58,7 @@ async function deleteHouse(db, casaId, code) {
 
 /** Tira uma pessoa (pelo uid) da casa. Apaga a casa se ela era a última. */
 async function removeFromHouse(db, casaId, targetUid) {
+  await releaseHouseOnLeave(db, casaId, targetUid);
   const ref = db.collection("casas").doc(casaId);
   let deleteAfter = null;
   await db.runTransaction(async (tx) => {
@@ -190,6 +192,7 @@ export default async (req) => {
           pendingEmails: [], ownerUid: uid, createdAt: now,
         });
         await db.collection("users").doc(uid).set({ casaId: ref.id, joinedAt: now });
+        if (user.email_verified) await applyPendingSubscription(db, ref.id, email, uid).catch((e) => console.warn("assinatura", e));
         return json({ casaId: ref.id });
       }
 
@@ -213,6 +216,8 @@ export default async (req) => {
           });
         });
         await db.collection("users").doc(uid).set({ casaId: ref.id, joinedAt: Date.now() });
+        const joined = (await ref.get()).data();
+        if (joined.plan !== "completo" && user.email_verified) await applyPendingSubscription(db, ref.id, email, uid).catch((e) => console.warn("assinatura", e));
         return json({ casaId: ref.id });
       }
 

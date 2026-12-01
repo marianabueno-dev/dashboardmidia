@@ -7,7 +7,7 @@ export default async () => {
   let cfg = BUNDLED;
   const fromEnv = env("FIREBASE_WEB_CONFIG");
   if (fromEnv) { try { cfg = JSON.parse(fromEnv); } catch {} }
-  const js = `self.FIREBASE_CONFIG = ${JSON.stringify(cfg || {}).replace(/</g, "\\u003c")};\nself.FIREBASE_VAPID_KEY = ${JSON.stringify(env("FIREBASE_VAPID_KEY"))};\n`;
+  const js = `self.FIREBASE_CONFIG = ${JSON.stringify(cfg || {}).replace(/</g, "\\u003c")};\nself.FIREBASE_VAPID_KEY = ${JSON.stringify(env("FIREBASE_VAPID_KEY"))};\nself.MORDOMO_CHECKOUT_URL = ${JSON.stringify(/^https:\/\//.test(env("EDUZZ_CHECKOUT_URL")) ? env("EDUZZ_CHECKOUT_URL") : "").replace(/</g, "\\u003c")};\n`;
   return new Response(js, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=300" } });
 };
 
