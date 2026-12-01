@@ -226,7 +226,7 @@ async function doApi(action, data, okMsg) {
 
 /* ---------- telas fora do app ---------- */
 function screen(inner) {
-  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora na sua casa.</p></div><div class="card gate-card">${inner}</div><a class="text-btn center-self" href="/privacidade.html">Privacidade</a></section>`;
+  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora na sua casa.</p></div><div class="card gate-card">${inner}</div><div class="gate-links"><a class="text-btn" href="/conheca">Como funciona</a><a class="text-btn" href="/privacidade.html">Privacidade</a></div></section>`;
 }
 function viewGate() {
   const p = S.phase;

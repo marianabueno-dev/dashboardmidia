@@ -9,3 +9,9 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Landing page com endereço curto
+[[redirects]]
+  from = "/conheca"
+  to = "/conheca.html"
+  status = 200
