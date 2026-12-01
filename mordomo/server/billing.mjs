@@ -10,6 +10,16 @@ import { FieldValue } from "firebase-admin/firestore";
 
 export const normEmail = (e) => String(e || "").trim().toLowerCase();
 
+/** Registra um pagamento aprovado (uma vez por fatura) para o painel de faturamento. */
+export async function recordPayment(db, { invoice, value, email, source }) {
+  const id = String(invoice || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60);
+  if (!id) return;
+  const v = Number(String(value ?? "").replace(",", "."));
+  await db.collection("payments").doc(id).create({
+    at: Date.now(), value: Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 19.9, email: normEmail(email), source,
+  }).catch(() => {}); // já registrado
+}
+
 /** Guarda o estado da assinatura e aplica (ou retira) o plano da casa da pessoa. */
 export async function applySubscription(fb, email, active, info = {}) {
   const { db, auth } = fb;

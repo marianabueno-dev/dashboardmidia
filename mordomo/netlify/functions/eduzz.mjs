@@ -9,7 +9,7 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import { firebase } from "../../server/admin.mjs";
-import { applySubscription, normEmail } from "../../server/billing.mjs";
+import { applySubscription, normEmail, recordPayment } from "../../server/billing.mjs";
 
 const env = (k) => globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? "";
 const text = (body, status = 200) => new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
@@ -81,6 +81,7 @@ export default async (req) => {
   };
   try {
     const r = await applySubscription(fb, email, active, info);
+    if (active && fat === 3) await recordPayment(fb.db, { invoice: `fat-${f.edz_fat_cod}`, value: f.edz_valorpago, email, source: "eduzz-entrega" });
     console.log("eduzz", { kind, active, ...r });
     return text("ok");
   } catch (e) {

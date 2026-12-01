@@ -13,6 +13,7 @@
  *   delete-account→ sai da casa e apaga a conta
  */
 import { FieldValue } from "firebase-admin/firestore";
+const dayKey = (ts = Date.now()) => new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 import { firebase, json } from "../../server/admin.mjs";
 import { applyPendingSubscription, releaseHouseOnLeave } from "../../server/billing.mjs";
 
@@ -171,6 +172,7 @@ export default async (req) => {
         // Para o painel de gestão: quando a pessoa (e a casa) abriu o app pela última vez.
         const seen = Date.now();
         await db.collection("users").doc(uid).set({ lastSeenAt: seen }, { merge: true }).catch(() => {});
+        await db.collection("metrics").doc(`d-${dayKey(seen)}`).set({ activeUids: FieldValue.arrayUnion(uid), day: dayKey(seen) }, { merge: true }).catch(() => {});
         if (house) {
           await house.ref.update({ lastActiveAt: seen }).catch(() => {});
           return json({ casaId: house.id });
@@ -288,4 +290,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: "/api/casa", method: "POST" };
+export const config = { path: "/api/casa", method: "POST", rateLimit: { windowLimit: 40, windowSize: 60, aggregateBy: ["ip", "domain"] } };

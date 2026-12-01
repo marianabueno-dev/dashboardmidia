@@ -9,7 +9,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { firebase } from "../../server/admin.mjs";
-import { applySubscription, normEmail } from "../../server/billing.mjs";
+import { applySubscription, normEmail, recordPayment } from "../../server/billing.mjs";
 
 const env = (k) => globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? "";
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -65,6 +65,11 @@ export default async (req) => {
   if (!fb) return json({ error: "Firebase não configurado" }, 503);
   try {
     const r = await applySubscription(fb, email, active, { source: "eduzz-webhook", event: name, contract: String(d.contract?.id || ""), contractStatus: d.contract?.status || null });
+    if (name === "invoice_paid") {
+      const inv = d.invoice?.id || d.id || msg.id;
+      const val = d.paid?.value ?? d.price?.value ?? d.invoice?.price?.value ?? d.products?.[0]?.price?.value;
+      await recordPayment(fb.db, { invoice: `fat-${inv}`, value: val, email, source: "eduzz-webhook" });
+    }
     console.log("eduzz-webhook", { event: name, active, ...r });
     return json({ ok: true, ...r });
   } catch (e) {
@@ -73,4 +78,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: "/api/eduzz-webhook" };
+export const config = { path: "/api/eduzz-webhook", rateLimit: { windowLimit: 120, windowSize: 60, aggregateBy: ["ip", "domain"] } };

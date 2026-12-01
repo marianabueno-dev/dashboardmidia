@@ -3,7 +3,7 @@
  *   banco Firestore, regras de segurança, app da Web, login com Google e domínio autorizado.
  * Cada passo é idempotente: rodar de novo não estraga nada.
  */
-import { firebase, gapi, webConfig, json } from "../../server/admin.mjs";
+import { firebase, gapi, webConfig, json, requireAdmin } from "../../server/admin.mjs";
 import RULES from "../../server/rules.mjs";
 
 export default async (req) => {
@@ -12,6 +12,8 @@ export default async (req) => {
   let fb;
   try { fb = firebase(); } catch (e) { step("chave", false, e.message); return json(out); }
   if (!fb) { step("chave", false, "Falta a variável FIREBASE_SERVICE_ACCOUNT no Netlify."); return json(out); }
+  const auth = await requireAdmin(fb, req);
+  if (auth.res) return auth.res;
   out.projeto = fb.projectId;
   step("chave", true, fb.clientEmail);
 

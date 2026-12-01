@@ -70,6 +70,16 @@ A configuração do app da Web (apiKey, appId e o nome do banco, `mordomo`) já 
 
 ---
 
+## Painel de gestão
+
+`https://mordomoapp.netlify.app/admin` abre com login Google, mas só para os e-mails da variável `ADMIN_EMAILS` no Netlify (separados por vírgula). O painel tem estas seções:
+
+- visão geral, faturamento e assinantes;
+- funil, visitas, uso do app e casas;
+- integrações.
+
+Os números podem ser recortados por período (hoje, 7 dias, 30 dias, mês atual, mês anterior), com comparação com o período anterior e exportação em CSV. O painel não mostra nomes de casas nem o que as pessoas escrevem, e os e-mails de quem paga aparecem mascarados.
+
 ## Para quem for mexer no código
 
 ```
@@ -87,7 +97,9 @@ mordomo/
 │   ├── eduzz-webhook.mjs       # POST /api/eduzz-webhook: webhook da Eduzz (reforço)
 │   ├── notify.mjs             # POST /api/notify: manda o push para os outros moradores da casa
 │   ├── config.mjs             # GET /firebase-config.js: configuração Web do Firebase
-│   └── setup.mjs              # GET /api/setup: confere e arruma o Firebase
+│   ├── setup.mjs              # GET /api/setup: confere e arruma o Firebase (só administração)
+│   ├── admin-stats.mjs        # GET /api/admin-stats: números do painel /admin (só ADMIN_EMAILS)
+│   └── track.mjs              # POST /api/track: contador anônimo de visitas e cliques
 ├── server/admin.mjs           # Firebase Admin a partir da variável FIREBASE_SERVICE_ACCOUNT
 ├── firestore.rules            # quem pode ler e escrever o quê
 └── netlify.toml

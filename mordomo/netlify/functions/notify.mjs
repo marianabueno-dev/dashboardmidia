@@ -124,4 +124,4 @@ export default async (req) => {
   return json({ ok: true, sent: res.successCount, failed: res.failureCount });
 };
 
-export const config = { path: "/api/notify", method: "POST" };
+export const config = { path: "/api/notify", method: "POST", rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ["ip", "domain"] } };

@@ -77,4 +77,14 @@ export async function webConfig(fb, { create = false } = {}) {
 }
 
 export const json = (data, status = 200, headers = {}) =>
-  new Response(JSON.stringify(data, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+  new Response(JSON.stringify(data, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
+
+/** Confere o login Google e se o e-mail está em ADMIN_EMAILS. Retorna {user} ou {res} com o erro pronto. */
+export async function requireAdmin(fb, req) {
+  let user;
+  try { user = await fb.auth.verifyIdToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), true); }
+  catch { return { res: json({ error: "Faça login." }, 401) }; }
+  const admins = env("ADMIN_EMAILS").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!user.email_verified || !admins.includes(String(user.email || "").toLowerCase())) return { res: json({ error: "Acesso só para a administração do Mordomo." }, 403) };
+  return { user };
+}
