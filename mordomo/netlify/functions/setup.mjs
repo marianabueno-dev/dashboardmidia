@@ -73,6 +73,12 @@ export default async (req) => {
     }
   } else step("dominio", false, `${conf.status} ${conf.data?.error?.message || ""}`);
 
+  // Eduzz: só diz se as variáveis existem, nunca o valor.
+  const has = (k) => !!(globalThis.Netlify?.env?.get(k) ?? process.env[k]);
+  step("eduzzChaveDeOrigem", has("EDUZZ_ORIGIN_SECRET"), has("EDUZZ_ORIGIN_SECRET") ? "configurada" : "Falta EDUZZ_ORIGIN_SECRET no Netlify (chave de origem da Eduzz)");
+  step("eduzzCheckout", has("EDUZZ_CHECKOUT_URL"), has("EDUZZ_CHECKOUT_URL") ? "configurado" : "Falta EDUZZ_CHECKOUT_URL no Netlify");
+  out.eduzzWebhook = has("EDUZZ_WEBHOOK_SECRET") ? "configurado" : "opcional, não configurado";
+
   out.tudoPronto = Object.values(out.steps).every((s) => s.ok);
   return json(out);
 };
