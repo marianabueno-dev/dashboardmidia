@@ -178,7 +178,7 @@ export default async (req) => {
 
       case "create": {
         if (house) throw new Fail(409, "Você já está numa casa. Saia dela antes de criar outra.");
-        const houseName = cleanName(body.houseName, 40) || "Minha casa";
+        const houseName = cleanName(body.houseName, 50) || "Minha casa";
         const name = cleanName(body.name);
         if (!name) throw new Fail(400, "Diga como te chamam em casa.");
         const ref = db.collection("casas").doc();
@@ -254,7 +254,7 @@ export default async (req) => {
 
       case "rename": {
         needAdmin();
-        const houseName = cleanName(body.houseName, 40);
+        const houseName = cleanName(body.houseName, 50);
         if (!houseName) throw new Fail(400, "Escreva um nome para a casa.");
         await house.ref.update({ name: houseName });
         return json({ ok: true });

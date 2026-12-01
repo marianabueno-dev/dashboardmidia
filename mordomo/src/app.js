@@ -49,6 +49,7 @@ const ICONS = {
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
   star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
+  pencil: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   share: '<path d="M12 3.5v11M8 7l4-3.5L16 7"/><path d="M6.5 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/>',
@@ -146,15 +147,31 @@ const relTime = (ts) => {
   if (m < 2880) return "ontem";
   const d = new Date(ts); return `${d.getDate()}/${pad(d.getMonth() + 1)}`;
 };
-const evKey = (e) => `${e.date} ${e.time || "23:59"}`;
+// Compromissos podem durar vários dias (date → endDate) e ter várias pessoas (people).
+const evEnd = (e) => (e.endDate && e.endDate > e.date ? e.endDate : e.date);
+const isMulti = (e) => evEnd(e) !== e.date;
+const onDay = (e, k) => e.date <= k && k <= evEnd(e);
+const dayDiff = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400000);
+const dm = (s) => { const d = parseYmd(s); return `${d.getDate()}/${pad(d.getMonth() + 1)}`; };
 const sortEv = (a, b) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99"));
+const peopleNames = (ids) => {
+  const n = ids.map((id) => nameOf(id));
+  return n.length <= 1 ? n[0] || "Casa toda" : `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}`;
+};
+const avatars = (ids, cls = "") => (ids.length <= 1 ? avatar(ids[0] || "casa", cls)
+  : `<span class="av-stack ${cls}">${ids.slice(0, 3).map((id) => avatar(id, cls)).join("")}${ids.length > 3 ? `<span class="av ${cls} more">+${ids.length - 3}</span>` : ""}</span>`);
+const evMatches = (e, who) => who === "all" || e.people.includes(who) || e.people.includes("casa");
 
 /* ---------- limpeza dos dados lidos ---------- */
 const num = (v) => (typeof v === "number" ? v : 0);
 const clean = {
   members: (a) => (Array.isArray(a) ? a : []).filter((m) => m && typeof m.id === "string" && typeof m.name === "string")
     .map((m) => ({ id: m.id.slice(0, 128), uid: typeof m.uid === "string" ? m.uid.slice(0, 128) : null, name: m.name.slice(0, 40), color: okColor(m.color) || PALETTE[0] })),
-  events: (d) => ({ id: d.id, title: str(d.title, 120), date: isYmd(d.date) ? d.date : "", time: isHm(d.time) ? d.time : "", who: str(d.who, 40) || "casa", place: str(d.place, 120) }),
+  events: (d) => {
+    const people = (Array.isArray(d.people) ? d.people : [d.who]).filter((x) => typeof x === "string" && x).map((x) => x.slice(0, 128)).slice(0, 12);
+    return { id: d.id, title: str(d.title, 120), date: isYmd(d.date) ? d.date : "", endDate: isYmd(d.endDate) ? d.endDate : "",
+      time: isHm(d.time) ? d.time : "", people: people.length ? people : ["casa"], place: str(d.place, 120) };
+  },
   shopping: (d) => ({ id: d.id, name: str(d.name, 80), qty: str(d.qty, 20), done: d.done === true, by: str(d.by, 40), createdAt: num(d.createdAt) }),
   chores: (d) => ({ id: d.id, title: str(d.title, 120), who: str(d.who, 40) || "casa", freq: FREQ[d.freq] ? d.freq : "semanal", done: d.done === true, doneBy: str(d.doneBy, 40), createdAt: num(d.createdAt) }),
   notices: (d) => ({ id: d.id, text: str(d.text, 1000), by: str(d.by, 40), pinned: d.pinned === true, createdAt: num(d.createdAt) }),
@@ -223,7 +240,7 @@ function viewGate() {
     const busy = S.busy ? "disabled" : "";
     if (S.onboard === "create") return screen(`<h2>Criar uma casa</h2><p>Você vai administrar a casa e receber um código para chamar quem mora com você.</p>
       <form data-form="create" class="stack" autocomplete="off">
-        <label class="field"><span>NOME DA CASA</span><input name="houseName" maxlength="40" placeholder="Ex.: Casa da Ana" required></label>
+        <label class="field"><span>NOME DA CASA</span><input name="houseName" maxlength="50" placeholder="Ex.: Reinado da Ana" required></label>
         <label class="field"><span>COMO TE CHAMAM EM CASA</span><input name="name" maxlength="40" value="${first}" required></label>
         <button class="btn" ${busy}>${S.busy ? "Criando…" : "Criar a casa"}</button></form>
       <button class="text-btn" data-act="onboard" data-v="choose">Voltar</button>`);
@@ -265,8 +282,12 @@ function delBtn(col, id, label) {
 function viewHome() {
   const today = ymd(new Date()), n = new Date(), nowKey = `${today} ${pad(n.getHours())}:${pad(n.getMinutes())}`;
   const ev = S.events.filter((e) => e.date);
-  const todays = ev.filter((e) => e.date === today);
-  const upcoming = ev.filter((e) => evKey(e) >= nowKey).sort(sortEv).slice(0, 3);
+  const todays = ev.filter((e) => onDay(e, today));
+  const nowHm = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  // Próximos: tudo que ainda não acabou (inclui o que já começou e dura vários dias).
+  const startKey = (e) => `${e.date < today ? today : e.date} ${e.date < today ? "00:00" : e.time || "00:00"}`;
+  const upcoming = ev.filter((e) => evEnd(e) > today || (evEnd(e) === today && (isMulti(e) || !e.time || e.time >= nowHm)))
+    .sort((a, b) => startKey(a).localeCompare(startKey(b))).slice(0, 3);
   const pend = S.shopping.filter((i) => !i.done).sort((a, b) => b.createdAt - a.createdAt);
   const doneC = S.chores.filter((c) => c.done).length, totalC = S.chores.length;
   const notices = [...S.notices].sort((a, b) => b.pinned - a.pinned || b.createdAt - a.createdAt);
@@ -277,7 +298,7 @@ function viewHome() {
 
   let html = `<header class="top">
     <button data-act="members" aria-label="Moradores da casa">${me ? avatar(me.id) : `<span class="av" style="--c:var(--lilac)">${ic("house")}</span>`}</button>
-    <div class="grow"><small>${esc(cap(longDate(today)))}</small><h1>${hello}${me ? ", " + esc(me.name) : "!"}</h1></div>
+    <div class="grow"><small>${S.casa.name ? `<b class="house-name">${esc(S.casa.name)}</b> · ` : ""}${esc(cap(longDate(today)))}</small><h1>${hello}${me ? ", " + esc(me.name) : "!"}</h1></div>
     ${bellBtn()}</header>`;
   html += statusBar();
 
@@ -301,9 +322,11 @@ function viewHome() {
       <h2>${todays.length ? `${todays.length} compromisso${todays.length > 1 ? "s" : ""} hoje` : "Dia livre hoje"}</h2></div>
       ${heroArt()}</div>
     <div class="hero-panel">
-      ${upcoming.length ? upcoming.map((e) => `<div class="up-row">${avatar(e.who, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(nameOf(e.who))}${e.place ? " · " + esc(e.place) : ""}</span></div><div class="when"><b>${e.time ? esc(e.time) : "Dia todo"}</b>${esc(shortWhen(e.date))}</div></div>`).join("")
+      ${upcoming.length ? upcoming.map((e) => `<div class="up-row">${avatars(e.people, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(peopleNames(e.people))}${e.place ? " · " + esc(e.place) : ""}</span></div><div class="when">${isMulti(e)
+        ? `<b>${e.date <= today ? "Até " + esc(dm(evEnd(e))) : esc(shortWhen(e.date))}</b>${e.date <= today ? "em andamento" : "até " + esc(dm(evEnd(e)))}`
+        : `<b>${e.time ? esc(e.time) : "Dia todo"}</b>${esc(shortWhen(e.date))}`}</div></div>`).join("")
         : `<div class="hero-empty">Nada marcado pelos próximos dias. Toque em + para adicionar um compromisso.</div>`}
-      <div class="hero-actions"><span>${ev.filter((e) => e.date >= today).length} pela frente</span><a class="btn-ink" href="#agenda">Ver agenda ${ic("arrow", 16)}</a></div>
+      <div class="hero-actions"><span>${ev.filter((e) => evEnd(e) >= today).length} pela frente</span><a class="btn-ink" href="#agenda">Ver agenda ${ic("arrow", 16)}</a></div>
     </div></section>`;
 
   if (!isPaid()) html += lockedTiles();
@@ -355,15 +378,15 @@ function heroArt() {
 
 function viewAgenda() {
   const { y, m } = S.cal, today = ymd(new Date());
-  const evs = S.events.filter((e) => e.date && (S.who === "all" || e.who === S.who || e.who === "casa"));
+  const evs = S.events.filter((e) => e.date && evMatches(e, S.who));
   const off = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
   let cells = "";
   for (let i = 0; i < off; i++) cells += "<span></span>";
   for (let d = 1; d <= days; d++) {
-    const k = ymd(new Date(y, m, d)), de = evs.filter((e) => e.date === k).sort(sortEv);
-    cells += `<button class="day ${k === today ? "today" : ""}" data-act="pick-day" data-d="${k}" aria-pressed="${k === S.sel}" aria-label="${d} de ${MESES[m]}${de.length ? `, ${de.length} compromisso${de.length > 1 ? "s" : ""}` : ""}"><span>${d}</span><b class="dots">${de.slice(0, 3).map((e) => `<i style="--c:${colorOf(e.who)}"></i>`).join("")}</b></button>`;
+    const k = ymd(new Date(y, m, d)), de = evs.filter((e) => onDay(e, k)).sort(sortEv);
+    cells += `<button class="day ${k === today ? "today" : ""}" data-act="pick-day" data-d="${k}" aria-pressed="${k === S.sel}" aria-label="${d} de ${MESES[m]}${de.length ? `, ${de.length} compromisso${de.length > 1 ? "s" : ""}` : ""}"><span>${d}</span><b class="dots">${[...new Set(de.flatMap((e) => e.people))].slice(0, 3).map((id) => `<i style="--c:${colorOf(id)}"></i>`).join("")}</b></button>`;
   }
-  const list = evs.filter((e) => e.date === S.sel).sort(sortEv);
+  const list = evs.filter((e) => onDay(e, S.sel)).sort(sortEv);
   return topBar("Agenda", "Compromissos de todo mundo") + statusBar() + `
     <div class="chips" role="group" aria-label="Filtrar por pessoa">
       <button class="chip plain" data-act="who" data-v="all" aria-pressed="${S.who === "all"}">Todos</button>
@@ -378,7 +401,12 @@ function viewAgenda() {
       <div class="grid">${cells}</div>
     </section>
     <div class="day-h"><h2>${esc(cap(longDate(S.sel)))}</h2><span>${list.length ? `${list.length} compromisso${list.length > 1 ? "s" : ""}` : ""}</span></div>
-    <div class="stack">${list.length ? list.map((e) => `<div class="card ev">${avatar(e.who, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(nameOf(e.who))}${e.place ? " · " + esc(e.place) : ""}</span></div><div class="when">${e.time ? esc(e.time) : "Dia todo"}</div>${delBtn("events", e.id, e.title)}</div>`).join("")
+    <div class="stack">${list.length ? list.map((e) => {
+      const multi = isMulti(e), total = dayDiff(e.date, evEnd(e)) + 1, nth = dayDiff(e.date, S.sel) + 1;
+      return `<div class="card ev">${avatars(e.people, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(peopleNames(e.people))}${e.place ? " · " + esc(e.place) : ""}</span>
+        ${multi ? `<span class="range">${esc(dm(e.date))} → ${esc(dm(evEnd(e)))} · dia ${nth} de ${total}</span>` : ""}</div>
+        <div class="when">${e.time && (!multi || nth === 1) ? esc(e.time) : "Dia todo"}</div>${delBtn("events", e.id, e.title)}</div>`;
+    }).join("")
       : `<div class="empty">Nada marcado neste dia.</div>`}
     <button class="add-row" data-act="new" data-kind="event">${ic("plus", 18)} Adicionar compromisso</button></div>`;
 }
@@ -460,6 +488,10 @@ function render() {
 function rerender() { render(); if (["members", "notif", "plano"].includes(S.sheet)) renderSheet(); }
 
 /* ---------- painéis ---------- */
+function peoplePicks(def) {
+  const opts = [{ id: "casa" }].concat(S.members);
+  return `<div class="picks">${opts.map((o) => `<label class="pick"><input type="checkbox" name="people" value="${esc(o.id)}" ${o.id === def ? "checked" : ""}><span>${avatar(o.id, "xs")} ${esc(nameOf(o.id))}</span></label>`).join("")}</div>`;
+}
 function whoPicks(name, def) {
   const opts = [{ id: "casa" }].concat(S.members);
   return `<div class="picks">${opts.map((o) => `<label class="pick"><input type="radio" name="${name}" value="${esc(o.id)}" ${o.id === def ? "checked" : ""}><span>${avatar(o.id, "xs")} ${esc(nameOf(o.id))}</span></label>`).join("")}</div>`;
@@ -489,7 +521,11 @@ function notifSheet() {
 }
 function membersSheet() {
   const admin = isAdmin(), code = fmtCode(S.casa.code), busy = S.busy ? "disabled" : "";
-  return `<h3>${esc(S.casa.name || "Minha casa")}</h3>
+  return `${S.renaming
+      ? `<form data-form="rename" class="stack" autocomplete="off"><label class="field"><span>NOME DA CASA</span><input name="houseName" maxlength="50" value="${esc(S.casa.name)}" required></label>
+        <span class="small muted">Solte a criatividade: "Reinado da Ana", "QG dos Silva", "Toca do Beto"…</span>
+        <div class="row-btns"><button class="btn sm" ${busy}>Salvar nome</button><button type="button" class="text-btn" data-act="rename-cancel">Cancelar</button></div></form>`
+      : `<div class="house-title"><h3>${esc(S.casa.name || "Minha casa")}</h3>${admin ? `<button class="small-btn" data-act="rename">${ic("pencil", 14)} Renomear</button>` : ""}</div>`}
     <div class="field"><span>CÓDIGO DA CASA</span>
       <div class="code-box">${esc(code)}</div>
       <div class="row-btns"><button class="btn sm" data-act="share-code">Enviar o código</button><button class="btn sm ghost" data-act="copy-code">${ic("copy", 16)} Copiar</button>
@@ -537,9 +573,14 @@ function renderSheet() {
   } else if (k === "event") {
     h += `<h3>Novo compromisso</h3><form data-form="event" class="stack" autocomplete="off">
       <label class="field"><span>O QUÊ</span><input name="title" required maxlength="120" placeholder="Ex.: Dentista, reunião da escola"></label>
-      <div class="two"><label class="field"><span>DIA</span><input type="date" name="date" required value="${S.sel}"></label>
-      <label class="field"><span>HORA</span><input type="time" name="time"></label></div>
-      <div class="field"><span>DE QUEM</span>${whoPicks("who", def)}</div>
+      <div class="opt-row">
+        <label class="toggle"><input type="checkbox" name="allDay" data-toggle="time-wrap" data-invert="1"> Dia inteiro</label>
+        <label class="toggle"><input type="checkbox" name="multi" data-toggle="end-wrap"> Mais de um dia</label>
+      </div>
+      <div class="two"><label class="field"><span>COMEÇA NO DIA</span><input type="date" name="date" required value="${S.sel}"></label>
+      <label class="field" id="time-wrap"><span>HORA</span><input type="time" name="time"></label>
+      <label class="field" id="end-wrap" hidden><span>TERMINA NO DIA</span><input type="date" name="endDate" min="${S.sel}"></label></div>
+      <div class="field"><span>QUEM VAI · PODE MARCAR VÁRIAS PESSOAS</span>${peoplePicks(def)}</div>
       <label class="field"><span>ONDE (opcional)</span><input name="place" maxlength="120" placeholder="Ex.: Clínica do centro"></label>
       <div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Salvar</button></div></form>`;
   } else if (k === "chore") {
@@ -574,7 +615,7 @@ function openSheet(k) {
   document.getElementById("sheet").hidden = false;
   if (!["members", "notif", "plano", "choose"].includes(k)) setTimeout(() => document.querySelector("#panel input:not([type=radio]):not([type=checkbox]), #panel textarea")?.focus(), 60);
 }
-function closeSheet() { S.sheet = null; document.getElementById("sheet").hidden = true; }
+function closeSheet() { S.sheet = null; S.renaming = false; document.getElementById("sheet").hidden = true; }
 
 function toast(msg) {
   const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false;
@@ -676,7 +717,7 @@ function watchHouse(casaId) {
     const wasPaid = isPaid();
     S.members = clean.members(d.members);
     S.admins = Array.isArray(d.admins) ? d.admins : [];
-    S.casa = { name: str(d.name, 40), code: str(d.code, 12), plan: d.plan === "completo" ? "completo" : "gratis", trialEndsAt: num(d.trialEndsAt) };
+    S.casa = { name: str(d.name, 50), code: str(d.code, 12), plan: d.plan === "completo" ? "completo" : "gratis", trialEndsAt: num(d.trialEndsAt) };
     S.phase = "app";
     if (dataStarted && wasPaid !== isPaid()) stopData(); // mudou o plano: reabre as listas certas
     startData();
@@ -746,6 +787,8 @@ document.addEventListener("click", async (e) => {
   if (a === "retry") { houseErrors = 0; resolveHouse(); return; }
   if (a === "onboard") { S.onboard = t.dataset.v; return render(); }
   if (a === "plano") return openSheet("plano");
+  if (a === "rename") { S.renaming = true; renderSheet(); setTimeout(() => document.querySelector('#panel input[name="houseName"]')?.select(), 30); return; }
+  if (a === "rename-cancel") { S.renaming = false; renderSheet(); return; }
   if (a === "subscribe") { toast("A assinatura pelo app chega em breve. Por enquanto, fale com quem te indicou o Mordomo."); return; }
   if (a === "copy-code" || a === "share-code") {
     const code = fmtCode(S.casa.code);
@@ -798,6 +841,24 @@ document.addEventListener("click", async (e) => {
 });
 
 document.addEventListener("change", (e) => {
+  const tg = e.target.closest("[data-toggle]");
+  if (tg) {
+    const box = document.getElementById(tg.dataset.toggle);
+    if (box) box.hidden = tg.dataset.invert ? tg.checked : !tg.checked;
+    if (tg.name === "multi" && tg.checked) {
+      const f = tg.form, start = f.elements.date.value, end = f.elements.endDate;
+      end.min = start;
+      if (!end.value || end.value <= start) { const d = parseYmd(start); d.setDate(d.getDate() + 1); end.value = ymd(d); }
+    }
+    return;
+  }
+  if (e.target.name === "date" && e.target.form?.elements?.endDate) e.target.form.elements.endDate.min = e.target.value;
+  if (e.target.name === "people") {
+    const boxes = [...e.target.form.querySelectorAll('input[name="people"]')];
+    if (e.target.value === "casa" && e.target.checked) boxes.forEach((b) => { if (b.value !== "casa") b.checked = false; });
+    else if (e.target.checked) boxes.forEach((b) => { if (b.value === "casa") b.checked = false; });
+    return;
+  }
   const el = e.target.closest("[data-pref]"); if (!el) return;
   const k = el.dataset.pref;
   S.prefs = { ...S.prefs, [k]: el.checked };
@@ -810,6 +871,11 @@ document.addEventListener("submit", (e) => {
   const k = f.dataset.form, fd = new FormData(f), g = (n) => String(fd.get(n) || "").trim();
   const by = meId();
   const inSheet = f.closest("#panel");
+  if (k === "rename") {
+    const houseName = g("houseName"); if (!houseName || S.busy) return;
+    doApi("rename", { houseName }, "Nome da casa atualizado!").then((r) => { if (r) { S.renaming = false; renderSheet(); } });
+    return;
+  }
   if (k === "create" || k === "join") {
     if (S.busy) return;
     const data = k === "create" ? { houseName: g("houseName"), name: g("name") } : { code: g("code"), name: g("name") };
@@ -822,8 +888,16 @@ document.addEventListener("submit", (e) => {
     if (inSheet) { closeSheet(); toast("Adicionado à lista"); } else document.getElementById("shop-name")?.focus();
   } else if (k === "event") {
     const title = g("title").slice(0, 120), date = g("date"); if (!title || !isYmd(date)) return;
-    const time = isHm(g("time")) ? g("time") : "";
-    add("events", { title, date, time, who: g("who") || "casa", place: g("place").slice(0, 120), by }, "agenda");
+    const time = fd.get("allDay") === "on" || !isHm(g("time")) ? "" : g("time");
+    let endDate = "";
+    if (fd.get("multi") === "on") {
+      endDate = g("endDate");
+      if (!isYmd(endDate) || endDate <= date) { toast("Escolha um dia de término depois do dia de início."); return; }
+      if (dayDiff(date, endDate) > 92) { toast("Um compromisso pode durar no máximo 3 meses."); return; }
+    }
+    let people = fd.getAll("people").map(String).filter((x) => x === "casa" || member(x));
+    if (!people.length || people.includes("casa")) people = ["casa"];
+    add("events", { title, date, endDate, time, people, who: people[0], place: g("place").slice(0, 120), by }, "agenda");
     closeSheet(); S.sel = date; const d = parseYmd(date); S.cal = { y: d.getFullYear(), m: d.getMonth() }; render(); toast("Compromisso salvo");
   } else if (k === "chore") {
     const title = g("title").slice(0, 120); if (!title) return;

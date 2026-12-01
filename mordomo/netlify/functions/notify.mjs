@@ -77,7 +77,13 @@ export default async (req) => {
   if (kind === "avisos") { title = `${d.pinned ? "📌 Aviso importante" : "📢 Novo aviso"} de ${nameOf(d.by)}`; text = clip(d.text, 180); hash = "avisos"; }
   else if (kind === "compras") { title = `🛒 ${nameOf(d.boughtBy)} comprou`; text = clip(`${d.name}${d.qty ? ` (${d.qty})` : ""}`, 120); hash = "lista"; }
   else if (kind === "lista") { title = `📝 ${nameOf(d.by)} colocou na lista`; text = clip(`${d.name}${d.qty ? ` (${d.qty})` : ""}`, 120); hash = "lista"; }
-  else if (kind === "agenda") { const q = formatDate(d.date, d.time); title = "📅 Novo compromisso na agenda"; text = clip(`${d.title}${q ? ` · ${q}` : ""} · ${nameOf(d.who)}`, 160); hash = "agenda"; }
+  else if (kind === "agenda") {
+    const people = (Array.isArray(d.people) && d.people.length ? d.people : [d.who || "casa"]).map(nameOf);
+    const who = people.length <= 1 ? people[0] : `${people.slice(0, -1).join(", ")} e ${people[people.length - 1]}`;
+    const ddmm = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); return m ? `${m[3]}/${m[2]}` : ""; };
+    const q = d.endDate && d.endDate > d.date ? `de ${ddmm(d.date)} a ${ddmm(d.endDate)}` : formatDate(d.date, d.time);
+    title = "📅 Novo compromisso na agenda"; text = clip(`${d.title}${q ? ` · ${q}` : ""} · ${who}`, 160); hash = "agenda";
+  }
   else { title = `✅ ${nameOf(d.doneBy)} fez uma tarefa`; text = clip(d.title, 120); hash = "tarefas"; }
 
   // 5. Para quem

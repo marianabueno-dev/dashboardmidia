@@ -260,8 +260,8 @@ h1,h2,h3{font-family:var(--font-display);font-weight:600;letter-spacing:-.01em;m
 .picks{display:flex;flex-wrap:wrap;gap:8px}
 .pick{position:relative}
 .pick input{position:absolute;opacity:0;pointer-events:none;left:0;top:0;width:1px;height:1px;margin:0}
-.pick span{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 12px 6px 6px;border:1px solid var(--line);background:var(--surface);font-size:13.5px;font-weight:600;cursor:pointer}
-.pick span.plain{padding-left:12px}
+.pick > span{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 12px 6px 6px;border:1px solid var(--line);background:var(--surface);font-size:13.5px;font-weight:600;cursor:pointer}
+.pick > span.plain{padding-left:12px}
 .pick input:checked + span{background:var(--contrast-bg);color:var(--contrast-fg);border-color:transparent}
 .pick input:focus-visible + span{outline:2px solid var(--lilac);outline-offset:2px}
 .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}
@@ -365,6 +365,20 @@ h1,h2,h3{font-family:var(--font-display);font-weight:600;letter-spacing:-.01em;m
 .choose button{position:relative}
 .mini-lock{position:absolute;top:12px;right:12px;color:var(--faint)}
 @media (max-width:360px){.plans{grid-template-columns:1fr}}
+
+/* ---- compromissos de vários dias / várias pessoas, nome da casa ---- */
+.av-stack{display:inline-flex;flex:none}
+.av-stack .av{box-shadow:0 0 0 2px var(--surface)}
+.av-stack .av + .av{margin-left:-10px}
+.av-stack.xs .av + .av{margin-left:-6px}
+.av.more{background:var(--surface-2);color:var(--muted);font-size:12px}
+.ev .range{display:block;font-size:12px;font-weight:700;color:var(--lilac-deep);margin-top:2px}
+.opt-row{display:flex;flex-wrap:wrap;gap:8px 18px}
+.house-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.house-title h3{min-width:0;overflow-wrap:anywhere}
+.small-btn .ic{display:inline-block;vertical-align:-2px}
+.top small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.house-name{font-weight:700;color:var(--lilac-deep)}
 </style>
 </head>
 <body>
