@@ -15,7 +15,7 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
   - Toda casa nova começa com **7 dias do plano completo** (`TRIAL_DAYS` em `netlify/functions/casa.mjs`).
   - O bloqueio vale no banco, não só na tela.
 - **Pagamento pela Eduzz:** a assinatura é ligada ao **e-mail da compra**, que deve ser o mesmo da conta Google usada no app.
-  - **Entrega customizada:** URL `https://mordomoapp.netlify.app/api/eduzz`. A venda aprovada (`type=create`) liga o plano. Reembolso, atraso ou cancelamento (`type=remove`, ou contrato com status 3, 4, 7, 9 ou 11) desliga. A origem é conferida pelo campo `edz_cli_origin_secret`, comparado com a variável `EDUZZ_ORIGIN_SECRET` no Netlify.
+  - **Entrega customizada:** URL `https://mordomoapp.netlify.app/api/eduzz`. A venda aprovada (`type=create`) liga o plano. Reembolso, atraso ou cancelamento (`type=remove`, ou contrato com status 3, 4, 7, 9 ou 11) desliga. A origem é conferida pelo campo `edz_cli_origin_secret`, comparado com a variável `EDUZZ_ORIGIN_SECRET` no Netlify. Envios sem a chave certa (como o teste do "Validar URL") recebem 200, mas não mudam nada e ficam registrados em `eduzz_log`.
   - **Webhook (reforço):** URL `https://mordomoapp.netlify.app/api/eduzz-webhook`, assinado com HMAC-SHA256 no cabeçalho `x-signature`, conferido com a variável `EDUZZ_WEBHOOK_SECRET`. Tratamos `invoice_paid`, `invoice_refunded`, `contract_created` e `contract_updated`.
   - **Variável `EDUZZ_CHECKOUT_URL`:** é o link de checkout da Eduzz usado no botão "Assinar" do app.
   - **Se a pessoa comprar antes de criar a casa,** o plano é aplicado quando ela criar. Se quem paga sair da casa, a casa volta para o grátis e a assinatura vai com a pessoa.

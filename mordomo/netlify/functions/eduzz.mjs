@@ -39,14 +39,24 @@ export default async (req) => {
   // A Eduzz (ou quem cadastra) pode abrir o endereço só para testar: responde que está no ar.
   if (req.method !== "POST") return text("Mordomo: entrega customizada da Eduzz no ar.");
 
-  const secret = env("EDUZZ_ORIGIN_SECRET");
-  if (!secret) { console.error("EDUZZ_ORIGIN_SECRET não configurada"); return text("não configurado", 503); }
   const f = await readFields(req);
-  if (!sameSecret(f.edz_cli_origin_secret, secret)) { console.warn("eduzz: chave de origem inválida"); return text("origem inválida", 401); }
-
   let fb;
   try { fb = firebase(); } catch (e) { return text(e.message, 500); }
   if (!fb) return text("Firebase não configurado", 503);
+
+  // Sem a chave de origem certa (ex.: o envio de teste do "Validar URL" da Eduzz), responde 200
+  // para a validação passar, mas NÃO muda nenhum plano. Fica registrado em eduzz_log para conferência.
+  const secret = env("EDUZZ_ORIGIN_SECRET");
+  if (!secret || !sameSecret(f.edz_cli_origin_secret, secret)) {
+    const reason = secret ? "chave de origem diferente" : "EDUZZ_ORIGIN_SECRET não configurada";
+    console.warn("eduzz: ignorado", reason);
+    await fb.db.collection("eduzz_log").add({
+      at: Date.now(), ignored: true, reason,
+      type: String(f.type || ""), invoice: String(f.edz_fat_cod || ""), email: normEmail(f.edz_cli_email),
+      invoiceStatus: String(f.edz_fat_status || ""), contractStatus: String(f.edz_con_status_cod || ""),
+    }).catch(() => {});
+    return text("recebido");
+  }
 
   const email = normEmail(f.edz_cli_email);
   const kind = String(f.type || "create").toLowerCase();
@@ -79,4 +89,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: "/api/eduzz" };
+export const config = { path: "/api/eduzz", rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ["ip", "domain"] } };
