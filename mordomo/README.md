@@ -12,7 +12,7 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
 - **Planos:**
   - **Grátis:** agenda, até 5 pessoas.
   - **Completo, R$ 19,90/mês:** lista de compras, tarefas, mural e as notificações dessas partes.
-  - Toda casa nova começa com **14 dias do plano completo** (`TRIAL_DAYS` em `netlify/functions/casa.mjs`).
+  - Toda casa nova começa com **7 dias do plano completo** (`TRIAL_DAYS` em `netlify/functions/casa.mjs`).
   - O bloqueio vale no banco, não só na tela.
 - **Pagamento:** ainda não está ligado a um provedor. Para liberar uma casa manualmente: Firebase › Firestore (banco `mordomo`) › `casas/{id}` › mude `plan` para `completo`.
 - **Privacidade:** a página `/privacidade.html` explica o uso dos dados. Em Moradores, cada pessoa pode **sair da casa** ou **apagar a conta e os dados**. Quando a última pessoa sai, a casa inteira é apagada.

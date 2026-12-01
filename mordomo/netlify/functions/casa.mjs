@@ -16,7 +16,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { firebase, json } from "../../server/admin.mjs";
 
 export const MAX_MEMBERS = 5;
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 7;
 const PALETTE = ["#8C6BE6", "#D9568F", "#3A8FCB", "#DD8231", "#2B9C70", "#C2405A", "#5B6BDB", "#8E7048"];
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O, 1/I/L
 const DATA_COLS = ["events", "shopping", "chores", "notices", "tokens", "notified"];
