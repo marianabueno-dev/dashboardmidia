@@ -1,5 +1,5 @@
 /*
- * POST /api/notify  {kind, id}  com  Authorization: Bearer <token do Firebase>
+ * POST /api/notify  {kind, id, casaId}  com  Authorization: Bearer <token do Firebase>
  *
  * O app chama isto depois de salvar algo. A função confere quem chamou, lê o
  * registro no Firestore (não confia no texto enviado pelo celular), evita
@@ -16,6 +16,7 @@ const KINDS = {
   tarefas: "chores",
 };
 const DEFAULT_PREFS = { avisos: true, compras: true, agenda: true, lista: false, tarefas: false };
+const PAID_KINDS = new Set(["avisos", "lista", "compras", "tarefas"]);
 const ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i;
 
 const clip = (s, n) => {
@@ -39,22 +40,25 @@ export default async (req) => {
   const idToken = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   let user;
   try { user = await fb.auth.verifyIdToken(idToken); } catch { return json({ error: "login inválido" }, 401); }
-  const email = String(user.email || "").toLowerCase();
 
   const body = await req.json().catch(() => ({}));
-  const kind = body.kind, id = body.id;
+  const kind = body.kind, id = body.id, casaId = body.casaId;
   const col = KINDS[kind];
-  if (!col || typeof id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return json({ error: "pedido inválido" }, 400);
+  const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  if (!col || typeof id !== "string" || !ID_RE.test(id) || typeof casaId !== "string" || !ID_RE.test(casaId)) return json({ error: "pedido inválido" }, 400);
 
-  const cfgSnap = await fb.db.doc("casa/config").get();
-  const cfg = cfgSnap.exists ? cfgSnap.data() : {};
-  const emails = (cfg.emails || []).map((e) => String(e).toLowerCase());
-  const members = Array.isArray(cfg.members) ? cfg.members : [];
-  if (!user.email_verified || !emails.includes(email)) return json({ error: "não é morador" }, 403);
+  const casaRef = fb.db.collection("casas").doc(casaId);
+  const casaSnap = await casaRef.get();
+  const casa = casaSnap.exists ? casaSnap.data() : {};
+  const memberUids = casa.memberUids || [];
+  const members = Array.isArray(casa.members) ? casa.members : [];
+  if (!memberUids.includes(user.uid)) return json({ error: "não é morador" }, 403);
+  const paid = casa.plan === "completo" || (typeof casa.trialEndsAt === "number" && Date.now() < casa.trialEndsAt);
+  if (PAID_KINDS.has(kind) && !paid) return json({ ok: true, skipped: "plano grátis" });
   const nameOf = (mid) => (mid === "casa" ? "Casa toda" : members.find((m) => m.id === mid)?.name || "Alguém");
 
   // 2. O registro precisa existir e ter sido mexido por essa pessoa
-  const snap = await fb.db.collection(col).doc(id).get();
+  const snap = await casaRef.collection(col).doc(id).get();
   if (!snap.exists) return json({ error: "registro não encontrado" }, 404);
   const d = snap.data();
   const isToggle = kind === "compras" || kind === "tarefas";
@@ -63,7 +67,7 @@ export default async (req) => {
   // 3. Uma notificação por acontecimento
   const stamp = isToggle ? String(d.doneAt || d.boughtAt || "") : "";
   try {
-    await fb.db.collection("notified").doc(`${kind}_${id}${stamp ? "_" + stamp : ""}`).create({ at: Date.now(), by: user.uid });
+    await casaRef.collection("notified").doc(`${kind}_${id}${stamp ? "_" + stamp : ""}`).create({ at: Date.now(), by: user.uid });
   } catch {
     return json({ ok: true, skipped: "já avisado" });
   }
@@ -79,11 +83,11 @@ export default async (req) => {
   // 5. Para quem
   const fallbackOrigin = new URL(req.url).origin;
   const targets = [];
-  const tokensSnap = await fb.db.collection("tokens").get();
+  const tokensSnap = await casaRef.collection("tokens").get();
   tokensSnap.forEach((t) => {
     if (t.id === user.uid) return;
     const v = t.data() || {};
-    if (!v.email || !emails.includes(String(v.email).toLowerCase())) return;
+    if (!memberUids.includes(t.id)) return; // só moradores atuais
     if (!{ ...DEFAULT_PREFS, ...(v.prefs || {}) }[kind]) return;
     const origin = typeof v.origin === "string" && ORIGIN_RE.test(v.origin) ? v.origin : fallbackOrigin;
     for (const token of Array.isArray(v.tokens) ? v.tokens : []) if (typeof token === "string" && token) targets.push({ ref: t.ref, token, origin });

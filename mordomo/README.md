@@ -6,12 +6,22 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
 
 ## Como funciona
 
-- **Entrada:** cada pessoa entra com a própria conta Google. Só entram os e-mails cadastrados em **Moradores**.
-- **Quem administra:** a primeira pessoa que entra cria a casa e vira administradora. Ela cadastra os outros moradores (nome e e-mail Google) e pode tornar outras pessoas administradoras.
-- **Notificações:** cada pessoa ativa as notificações no próprio celular (ícone do sininho) e escolhe o que quer receber:
+- **Qualquer pessoa entra com a conta Google** e escolhe **Criar uma casa** ou **Tenho um código**.
+- **Uma casa por pessoa.** Quem cria a casa vira administradora e recebe um **código** (ex.: `QBD-9YH`), que manda para os outros moradores. Em Moradores, a administradora pode gerar um código novo (o antigo para de valer), tirar alguém da casa e tornar outras pessoas administradoras.
+- **Cada casa é separada no banco** (`casas/{id}`). As regras de segurança só deixam os moradores daquela casa lerem e escreverem.
+- **Planos:**
+  - **Grátis:** agenda, até 5 pessoas.
+  - **Completo, R$ 19,90/mês:** lista de compras, tarefas, mural e as notificações dessas partes.
+  - Toda casa nova começa com **14 dias do plano completo** (`TRIAL_DAYS` em `netlify/functions/casa.mjs`).
+  - O bloqueio vale no banco, não só na tela.
+- **Pagamento:** ainda não está ligado a um provedor. Para liberar uma casa manualmente: Firebase › Firestore (banco `mordomo`) › `casas/{id}` › mude `plan` para `completo`.
+- **Privacidade:** a página `/privacidade.html` explica o uso dos dados. Em Moradores, cada pessoa pode **sair da casa** ou **apagar a conta e os dados**. Quando a última pessoa sai, a casa inteira é apagada.
+- **A primeira casa** (versão antiga, de uma casa só) foi migrada automaticamente no primeiro login, com plano completo.
+- **Notificações:** cada pessoa ativa no sininho e escolhe o que recebe. Ninguém recebe aviso do que ela mesma fez.
 
-| Notificação | Vem ligada? |
-| --- | --- |
+**iPhone:** só recebe notificação com o app **instalado na Tela de Início**, pelo Safari: Compartilhar › Adicionar à Tela de Início. Precisa do iOS 16.4 ou mais novo.
+
+--- | --- |
 | Novo aviso no mural | Sim |
 | Alguém comprou um item da lista | Sim |
 | Novo compromisso na agenda | Sim |
@@ -66,7 +76,8 @@ mordomo/
 ├── src/app.js                 # código do app
 ├── src/sw.js                  # service worker: notificações e modo offline
 ├── netlify/functions/
-│   ├── notify.mjs             # POST /api/notify: manda o push para os outros moradores
+│   ├── casa.mjs               # POST /api/casa: criar casa, entrar com código, sair, apagar conta…
+│   ├── notify.mjs             # POST /api/notify: manda o push para os outros moradores da casa
 │   ├── config.mjs             # GET /firebase-config.js: configuração Web do Firebase
 │   └── setup.mjs              # GET /api/setup: confere e arruma o Firebase
 ├── server/admin.mjs           # Firebase Admin a partir da variável FIREBASE_SERVICE_ACCOUNT
@@ -75,6 +86,7 @@ mordomo/
 ```
 
 - O Netlify roda `npm run build`, que gera `public/app.js`, o service worker e `server/rules.mjs` (cópia de `firestore.rules`).
-- **Fluxo de uma notificação:** o app salva no Firestore e chama `/api/notify` com o login da pessoa. A função confere que ela é moradora, lê o registro salvo, evita repetição (coleção `notified`) e envia pelo Firebase Cloud Messaging para os aparelhos dos outros (coleção `tokens`).
+- **Dados:** `users/{uid}` (em que casa a pessoa está), `codes/{código}` e `casas/{id}`, com as subcoleções `events`, `shopping`, `chores`, `notices`, `tokens` (aparelhos) e `notified`.
+- **Fluxo de uma notificação:** o app salva no Firestore e chama `/api/notify` com o login da pessoa e a casa. A função confere que ela é moradora e que o plano permite. Depois lê o registro salvo, evita repetição e envia para os aparelhos dos outros moradores.
 - **Variáveis opcionais no Netlify:** `FIREBASE_WEB_CONFIG` (JSON do `firebaseConfig`, substitui o de `server/web-config.mjs`) e `FIREBASE_VAPID_KEY` (chave push própria; sem ela, o Firebase usa a chave padrão).
 - **Testes locais com emuladores:** `firebase emulators:start --project demo-casa --only auth,firestore,hosting`. Crie um `public/firebase-config.js` de teste (`projectId: "demo-casa"`) e abra `http://127.0.0.1:5000/?emu`. No console do navegador, `__emuLogin("alguem@teste.com")` entra com uma conta falsa.

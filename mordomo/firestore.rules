@@ -1,53 +1,62 @@
 rules_version = '2';
 
-// Mordomo: só quem está cadastrado como morador (pelo e-mail da conta Google) lê e escreve.
-// A primeira pessoa que entrar no app "cria a casa" e vira administradora:
-// só ela (e outras pessoas que ela tornar administradoras) pode adicionar ou remover moradores.
+// Mordomo: cada casa é isolada em casas/{casaId}. Só os moradores dela (memberUids) leem e escrevem.
+// Criar casa, entrar com código, sair, remover morador e trocar o código são feitos pelo servidor
+// (Netlify Functions com a chave do Firebase), que ignora estas regras: aqui o app do celular
+// só lê a casa e mexe na agenda, lista, tarefas, mural e nos próprios aparelhos.
+//
+// Plano grátis: só a agenda. Plano completo (ou período de teste): lista, tarefas e mural.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null
-        && request.auth.token.email is string
-        && request.auth.token.email_verified == true;
-    }
-    function myEmail() { return request.auth.token.email.lower(); }
-    function config() { return get(/databases/$(database)/documents/casa/config).data; }
-    function isMember() { return signedIn() && myEmail() in config().emails; }
-    function isAdmin() { return signedIn() && myEmail() in config().admins; }
+    function signedIn() { return request.auth != null; }
 
-    // Configuração da casa: moradores, e-mails liberados e administradores.
-    match /casa/config {
-      // Antes da casa existir, qualquer pessoa logada pode ver que ela ainda não existe.
-      allow get: if signedIn() && (resource == null || myEmail() in resource.data.emails);
-      allow create: if signedIn()
-        && request.resource.data.admins == [myEmail()]
-        && myEmail() in request.resource.data.emails
-        && request.resource.data.members is list;
-      // Quem administra não pode se trancar para fora.
-      allow update: if isAdmin()
-        && myEmail() in request.resource.data.admins
-        && myEmail() in request.resource.data.emails
-        && request.resource.data.members is list;
-      allow delete: if false;
+    // Em que casa cada pessoa está (uma casa por pessoa). Só o servidor escreve.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
     }
 
-    // Agenda, lista de compras, tarefas e mural.
-    match /{col}/{id} {
-      function shared() { return col in ['events', 'shopping', 'chores', 'notices']; }
-      allow read, delete: if shared() && isMember();
-      allow create: if shared() && isMember()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.size() <= 20;
-      allow update: if shared() && isMember()
-        && request.resource.data.updatedBy == request.auth.uid
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.size() <= 20;
-    }
+    match /casas/{casaId} {
+      function casa() { return get(/databases/$(database)/documents/casas/$(casaId)).data; }
+      function isMember() { return signedIn() && request.auth.uid in casa().memberUids; }
+      function isPaid() {
+        let c = casa();
+        return c.plan == 'completo' || (c.trialEndsAt is int && request.time.toMillis() < c.trialEndsAt);
+      }
+      function validCreate() {
+        return request.resource.data.uid == request.auth.uid
+          && request.resource.data.size() <= 20;
+      }
+      function validUpdate() {
+        return request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.size() <= 20;
+      }
 
-    // Aparelhos e preferências de notificação: cada pessoa só mexe no próprio.
-    match /tokens/{uid} {
-      allow read, write: if isMember() && request.auth.uid == uid;
+      // O documento da casa (nome, código, moradores, plano): moradores leem, só o servidor altera.
+      allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
+      allow write: if false;
+
+      // Agenda: liberada em todos os planos.
+      match /events/{id} {
+        allow read, delete: if isMember();
+        allow create: if isMember() && validCreate();
+        allow update: if isMember() && validUpdate();
+      }
+
+      // Lista de compras, tarefas e mural: só no plano completo ou no teste.
+      match /{col}/{id} {
+        function paidCol() { return col in ['shopping', 'chores', 'notices']; }
+        allow read, delete: if paidCol() && isMember() && isPaid();
+        allow create: if paidCol() && isMember() && isPaid() && validCreate();
+        allow update: if paidCol() && isMember() && isPaid() && validUpdate();
+      }
+
+      // Aparelhos e preferências de notificação: cada pessoa só mexe no próprio.
+      match /tokens/{uid} {
+        allow read, write: if isMember() && request.auth.uid == uid;
+      }
     }
   }
 }

@@ -25,6 +25,10 @@ const PREFS = [
 ];
 const DEFAULT_PREFS = { avisos: true, compras: true, agenda: true, lista: false, tarefas: false };
 const COLS = ["events", "shopping", "chores", "notices"];
+const PAID_COLS = ["shopping", "chores", "notices"];
+const PAID_VIEWS = ["lista", "tarefas", "avisos"];
+const PRICE = "R$ 19,90";
+const MAX_MEMBERS = 5;
 
 const ICONS = {
   home: '<path d="M3.5 10.5 12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 0 1 3.5 19z"/>',
@@ -42,6 +46,9 @@ const ICONS = {
   tick: '<path d="m5.5 12.5 4 4L18.5 7.5"/>',
   house: '<path d="M4 11 12 4l8 7v8.5H4z"/><path d="M10 19.5v-5h4v5"/>',
   mordomo: '<g fill="currentColor" stroke="none"><circle cx="12" cy="7.3" r="1.35"/><rect x="11.35" y="7.6" width="1.3" height="2.4"/><path d="M4.6 17.2a7.4 7.4 0 0 1 14.8 0z"/><rect x="3.4" y="17" width="17.2" height="1.7" rx=".85"/><rect x="11" y="18.4" width="2" height="1.4"/><rect x="2.8" y="19.6" width="18.4" height="2.1" rx="1.05"/></g><path d="M12 1.6v2.2M6.3 3.7l1.5 1.4M17.7 3.7l-1.5 1.4"/><path d="M7.6 13.6a4.9 4.9 0 0 1 2.3-2.9" style="stroke:var(--hero-b);stroke-width:1.1"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+  star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   share: '<path d="M12 3.5v11M8 7l4-3.5L16 7"/><path d="M6.5 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/>',
@@ -86,8 +93,9 @@ if (CONFIGURED) {
 
 /* ---------- estado ---------- */
 const S = {
-  phase: CONFIGURED ? "boot" : "setup", // setup | boot | signedout | checking | claim | noaccess | app
-  user: null, members: [], emails: [], admins: [],
+  phase: CONFIGURED ? "boot" : "setup", // setup | boot | signedout | checking | onboard | error | app
+  user: null, members: [], admins: [], casaId: null, onboard: "choose", busy: false, err: "",
+  casa: { name: "", code: "", plan: "gratis", trialEndsAt: 0 },
   events: [], shopping: [], chores: [], notices: [],
   loaded: new Set(), prefs: { ...DEFAULT_PREFS }, myTokens: [],
   view: "inicio", who: "all", cfilter: "todas", cal: null, sel: null, sheet: null, armed: null,
@@ -97,15 +105,20 @@ const S = {
 const now0 = new Date();
 S.cal = { y: now0.getFullYear(), m: now0.getMonth() };
 S.sel = ymd(now0);
-let armT = null, toastT = null, unsubs = [], cfgUnsub = null, dataStarted = false;
+let armT = null, toastT = null, unsubs = [], casaUnsub = null, dataStarted = false, houseErrors = 0;
 const main = document.getElementById("main");
 
-const myEmail = () => (S.user && S.user.email ? S.user.email.toLowerCase() : "");
-const isAdmin = () => S.admins.includes(myEmail());
+const myUid = () => (S.user ? S.user.uid : "");
+const isAdmin = () => S.admins.includes(myUid());
+// Plano completo, ou ainda dentro do teste grátis.
+const isPaid = () => S.casa.plan === "completo" || Date.now() < (S.casa.trialEndsAt || 0);
+const trialDaysLeft = () => (S.casa.plan === "completo" ? 0 : Math.max(0, Math.ceil(((S.casa.trialEndsAt || 0) - Date.now()) / 86400000)));
+const activeCols = () => (isPaid() ? COLS : ["events"]);
+const fmtCode = (c) => (c && c.length === 6 ? `${c.slice(0, 3)}-${c.slice(3)}` : c || "");
 
 /* ---------- pessoas ---------- */
 const member = (id) => S.members.find((m) => m.id === id) || null;
-const meMember = () => S.members.find((m) => m.email === myEmail()) || null;
+const meMember = () => S.members.find((m) => m.uid && m.uid === myUid()) || null;
 const meId = () => (meMember() ? meMember().id : "");
 const nameOf = (id) => (id === "casa" ? "Casa toda" : member(id)?.name || "Alguém");
 const colorOf = (id) => (id === "casa" ? "var(--lilac)" : okColor(member(id)?.color) || "var(--faint)");
@@ -140,7 +153,7 @@ const sortEv = (a, b) => (a.date + (a.time || "99")).localeCompare(b.date + (b.t
 const num = (v) => (typeof v === "number" ? v : 0);
 const clean = {
   members: (a) => (Array.isArray(a) ? a : []).filter((m) => m && typeof m.id === "string" && typeof m.name === "string")
-    .map((m) => ({ id: m.id.slice(0, 40), name: m.name.slice(0, 40), color: okColor(m.color) || PALETTE[0], email: str(m.email, 120).toLowerCase() })),
+    .map((m) => ({ id: m.id.slice(0, 128), uid: typeof m.uid === "string" ? m.uid.slice(0, 128) : null, name: m.name.slice(0, 40), color: okColor(m.color) || PALETTE[0] })),
   events: (d) => ({ id: d.id, title: str(d.title, 120), date: isYmd(d.date) ? d.date : "", time: isHm(d.time) ? d.time : "", who: str(d.who, 40) || "casa", place: str(d.place, 120) }),
   shopping: (d) => ({ id: d.id, name: str(d.name, 80), qty: str(d.qty, 20), done: d.done === true, by: str(d.by, 40), createdAt: num(d.createdAt) }),
   chores: (d) => ({ id: d.id, title: str(d.title, 120), who: str(d.who, 40) || "casa", freq: FREQ[d.freq] ? d.freq : "semanal", done: d.done === true, doneBy: str(d.doneBy, 40), createdAt: num(d.createdAt) }),
@@ -150,7 +163,7 @@ const clean = {
 /* ---------- gravação ---------- */
 function fail(e) {
   const code = e && e.code;
-  if (code === "permission-denied") toast("Sem permissão para isso. Confira se seu e-mail está cadastrado na casa.");
+  if (code === "permission-denied") toast(isPaid() ? "Sem permissão para isso. Feche e abra o app de novo." : "Isso faz parte do plano completo.");
   else if (code === "resource-exhausted") toast("Muitas alterações de uma vez. Espere um pouco e tente de novo.");
   else toast("Não deu para salvar. Confira a internet e tente de novo.");
   console.error(e);
@@ -164,36 +177,67 @@ async function ping(kind, id) {
   if (!kind || EMU) return;
   try {
     const t = await auth.currentUser.getIdToken();
-    await fetch("/api/notify", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ kind, id }) });
+    await fetch("/api/notify", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ kind, id, casaId: S.casaId }) });
   } catch (e) { console.warn("notify", e); }
 }
-const add = (col, data, kind) => run(addDoc(collection(db, col), { ...data, uid: uid(), updatedBy: uid(), createdAt: Date.now() }).then((ref) => ping(kind, ref.id)));
-const patch = (col, id, p, kind) => run(updateDoc(doc(db, col, id), { ...p, updatedBy: uid() }).then(() => ping(kind, id)));
-const remove = (col, id) => run(deleteDoc(doc(db, col, id)));
-const saveConfig = (members, admins = S.admins) => run(setDoc(doc(db, "casa", "config"), {
-  members, emails: [...new Set(members.map((m) => m.email).filter(Boolean))], admins, updatedAt: Date.now(),
-}));
+// Tudo fica dentro da casa: casas/{casaId}/{coleção}
+const cref = (col) => collection(db, "casas", S.casaId, col);
+const dref = (col, id) => doc(db, "casas", S.casaId, col, id);
+const tokRef = () => doc(db, "casas", S.casaId, "tokens", uid());
+const add = (col, data, kind) => run(addDoc(cref(col), { ...data, uid: uid(), updatedBy: uid(), createdAt: Date.now() }).then((ref) => ping(kind, ref.id)));
+const patch = (col, id, p, kind) => run(updateDoc(dref(col, id), { ...p, updatedBy: uid() }).then(() => ping(kind, id)));
+const remove = (col, id) => run(deleteDoc(dref(col, id)));
+
+// Criar casa, entrar com código, sair etc. passam pelo servidor (/api/casa).
+async function api(action, data = {}) {
+  const t = await auth.currentUser.getIdToken();
+  let res;
+  try {
+    res = await fetch("/api/casa", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${t}` }, body: JSON.stringify({ action, ...data }) });
+  } catch { throw new Error("Sem conexão. Confira a internet e tente de novo."); }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || "Não deu certo. Tente de novo.");
+  return out;
+}
+async function doApi(action, data, okMsg) {
+  S.busy = true; rerender();
+  try { const r = await api(action, data); if (okMsg) toast(okMsg); return r; }
+  catch (e) { toast(e.message); return null; }
+  finally { S.busy = false; rerender(); }
+}
 
 /* ---------- telas fora do app ---------- */
 function screen(inner) {
-  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora aqui.</p></div><div class="card gate-card">${inner}</div></section>`;
+  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora na sua casa.</p></div><div class="card gate-card">${inner}</div><a class="text-btn center-self" href="/privacidade.html">Privacidade</a></section>`;
 }
 function viewGate() {
   const p = S.phase;
   if (p === "setup") return screen(`<h2>Quase lá</h2><p>O Mordomo ainda está sendo ligado ao Firebase. Tente de novo em alguns minutos.</p><button class="btn" onclick="location.reload()">Tentar de novo</button>`);
-  if (p === "boot" || p === "checking") return screen(`<p class="center muted">Carregando a casa…</p>`);
-  if (p === "signedout") return screen(`<h2>Entrar</h2><p>Use a sua conta Google. Só quem foi cadastrado na casa consegue ver os dados.</p>
+  if (p === "boot" || p === "checking") return screen(`<p class="center muted">Abrindo a sua casa…</p>`);
+  if (p === "signedout") return screen(`<h2>Entrar</h2><p>Use a sua conta Google. Depois você cria a sua casa ou entra na casa de alguém com um código.</p>
     <button class="btn google" data-act="login">${googleG()} Entrar com Google</button>`);
-  if (p === "claim") {
-    const first = (S.user.displayName || "").split(" ")[0];
-    return screen(`<h2>Criar a casa</h2><p>Você é a primeira pessoa a entrar. Vai administrar a casa e cadastrar os outros moradores pelo e-mail.</p>
-      <form data-form="claim" class="stack" autocomplete="off"><label class="field"><span>COMO TE CHAMAM EM CASA</span><input name="name" required maxlength="40" value="${esc(first)}"></label>
-      <div class="muted small">Conta: ${esc(myEmail())}</div><button class="btn">Criar a casa</button></form>
+  if (p === "error") return screen(`<h2>Não deu para abrir</h2><p>${esc(S.err || "Algo deu errado.")}</p>
+    <div class="actions"><button class="btn ghost" data-act="logout">Sair</button><button class="btn" data-act="retry">Tentar de novo</button></div>`);
+  if (p === "onboard") {
+    const first = esc((S.user?.displayName || "").split(" ")[0]);
+    const busy = S.busy ? "disabled" : "";
+    if (S.onboard === "create") return screen(`<h2>Criar uma casa</h2><p>Você vai administrar a casa e receber um código para chamar quem mora com você.</p>
+      <form data-form="create" class="stack" autocomplete="off">
+        <label class="field"><span>NOME DA CASA</span><input name="houseName" maxlength="40" placeholder="Ex.: Casa da Ana" required></label>
+        <label class="field"><span>COMO TE CHAMAM EM CASA</span><input name="name" maxlength="40" value="${first}" required></label>
+        <button class="btn" ${busy}>${S.busy ? "Criando…" : "Criar a casa"}</button></form>
+      <button class="text-btn" data-act="onboard" data-v="choose">Voltar</button>`);
+    if (S.onboard === "join") return screen(`<h2>Entrar com código</h2><p>Peça o código para quem administra a casa. Ele aparece no app dela, em Moradores.</p>
+      <form data-form="join" class="stack" autocomplete="off">
+        <label class="field"><span>CÓDIGO DA CASA</span><input name="code" maxlength="9" placeholder="ABC-123" autocapitalize="characters" required class="code-input"></label>
+        <label class="field"><span>COMO TE CHAMAM EM CASA</span><input name="name" maxlength="40" value="${first}" required></label>
+        <button class="btn" ${busy}>${S.busy ? "Entrando…" : "Entrar na casa"}</button></form>
+      <button class="text-btn" data-act="onboard" data-v="choose">Voltar</button>`);
+    return screen(`<h2>Olá${first ? ", " + first : ""}!</h2><p>Você ainda não está em nenhuma casa.</p>
+      <button class="btn" data-act="onboard" data-v="create">${ic("plus", 18)} Criar uma casa</button>
+      <button class="btn ghost" data-act="onboard" data-v="join">Tenho um código</button>
       <button class="text-btn" data-act="logout">Usar outra conta</button>`);
   }
-  if (p === "noaccess") return screen(`<h2>Você ainda não está na casa</h2><p>Peça para quem administra o app cadastrar este e-mail em Moradores:</p>
-    <div class="email-box">${esc(myEmail())}</div>
-    <div class="actions"><button class="btn ghost" data-act="logout">Usar outra conta</button><button class="btn" data-act="retry">Tentar de novo</button></div>`);
   return "";
 }
 const googleG = () => `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
@@ -202,7 +246,7 @@ const googleG = () => `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidd
 function statusBar() {
   const out = [];
   if (S.offline) out.push(`<div class="notice-bar">${ic("info", 18)}<div>Sem internet. Você pode continuar usando; as mudanças sobem quando a conexão voltar.</div></div>`);
-  else if (S.loaded.size < COLS.length) out.push(`<div class="notice-bar">${ic("info", 18)}<div>Carregando a casa…</div></div>`);
+  else if (S.loaded.size < activeCols().length) out.push(`<div class="notice-bar">${ic("info", 18)}<div>Carregando a casa…</div></div>`);
   return out.join("");
 }
 const pushOn = () => S.push.permission === "granted" && !!S.push.token && S.myTokens.includes(S.push.token);
@@ -241,10 +285,15 @@ function viewHome() {
     html += `<section class="card push-card"><div class="push-ico">${ic("bell", 22)}</div><div class="grow"><b>Receba os avisos no celular</b><span>Novo aviso no mural, alguém comprou algo da lista…</span></div>
       <div class="push-actions"><button class="btn sm" data-act="notif">Ativar</button><button class="text-btn" data-act="hide-push-hint" aria-label="Agora não">Agora não</button></div></section>`;
   }
+  if (S.casa.plan !== "completo" && isPaid()) {
+    const d = trialDaysLeft();
+    html += `<button class="card trial-bar" data-act="plano">${ic("star", 18)}<span><b>Teste grátis do plano completo</b> · ${d === 1 ? "falta 1 dia" : `faltam ${d} dias`}</span>${ic("chevR", 16)}</button>`;
+  }
   if (isAdmin() && S.members.length < 2) {
-    html += `<section class="card onboard"><span class="label">${ic("users", 16)} Próximo passo</span><h2>Cadastre quem mora aqui</h2>
-      <p>Coloque o nome e o e-mail da conta Google de cada pessoa. Depois é só mandar o link do app para elas.</p>
-      <button class="btn" data-act="members">${ic("plus", 18)} Cadastrar moradores</button></section>`;
+    html += `<section class="card onboard"><span class="label">${ic("users", 16)} Próximo passo</span><h2>Chame quem mora com você</h2>
+      <p>Mande o código da casa. A pessoa entra com o Google, toca em "Tenho um código" e pronto.</p>
+      <div class="code-box">${esc(fmtCode(S.casa.code))}</div>
+      <div class="row-btns"><button class="btn" data-act="share-code">Enviar o código</button><button class="btn ghost" data-act="copy-code">${ic("copy", 16)} Copiar</button></div></section>`;
   }
 
   html += `<section class="hero" aria-label="Agenda">
@@ -257,7 +306,8 @@ function viewHome() {
       <div class="hero-actions"><span>${ev.filter((e) => e.date >= today).length} pela frente</span><a class="btn-ink" href="#agenda">Ver agenda ${ic("arrow", 16)}</a></div>
     </div></section>`;
 
-  html += `<div class="pair">
+  if (!isPaid()) html += lockedTiles();
+  else html += `<div class="pair">
     <a class="card tile" href="#lista"><span class="label">${ic("cart", 16)} Lista</span>
       <div class="big">${pend.length}</div><div class="cap">${pend.length === 1 ? "item para comprar" : "itens para comprar"}</div>
       ${pend.length ? `<ul>${pend.slice(0, 3).map((i) => `<li><span>${esc(i.name)}</span></li>`).join("")}</ul>${pend.length > 3 ? `<span class="more">+${pend.length - 3} na lista</span>` : ""}` : `<span class="more">Nada faltando.</span>`}
@@ -268,11 +318,11 @@ function viewHome() {
       <span class="more">${me ? (mine ? `Você tem ${mine} pendente${mine > 1 ? "s" : ""}` : "Suas tarefas estão em dia") : totalC - doneC + " pendentes"}</span>
     </a></div>`;
 
-  html += `<a class="card notice-tile" href="#avisos"><div class="head"><span class="label">${ic("mega", 16)} Mural de avisos</span>${top && top.pinned ? `<span class="pill imp">${ic("pin", 12)} Fixado</span>` : `<span class="go">${notices.length} ${ic("chevR", 14)}</span>`}</div>
+  if (isPaid()) html += `<a class="card notice-tile" href="#avisos"><div class="head"><span class="label">${ic("mega", 16)} Mural de avisos</span>${top && top.pinned ? `<span class="pill imp">${ic("pin", 12)} Fixado</span>` : `<span class="go">${notices.length} ${ic("chevR", 14)}</span>`}</div>
     ${top ? `<div class="quote">${esc(top.text)}</div><div class="by">${avatar(top.by, "xs")} ${esc(nameOf(top.by))} · ${relTime(top.createdAt)}</div>` : `<div class="quote muted">Nenhum aviso por enquanto.</div>`}
   </a>`;
 
-  if (S.members.length && S.chores.length) {
+  if (isPaid() && S.members.length && S.chores.length) {
     html += `<div class="section-h"><h2>Quem está em dia</h2><span>tarefas feitas</span></div><div class="balance">` +
       S.members.map((m) => {
         const as = S.chores.filter((c) => c.who === m.id), d = as.filter((c) => c.done).length;
@@ -281,6 +331,18 @@ function viewHome() {
       }).join("") + `</div>`;
   }
   return html;
+}
+function lockedTiles() {
+  return `<button class="card locked-card" data-act="plano">
+    <div class="locked-head"><span class="lock-ico">${ic("lock", 20)}</span><div><b>Plano completo</b><span>Lista de compras, tarefas, mural de avisos e as notificações de "fulano comprou".</span></div></div>
+    <div class="locked-feats"><span>${ic("cart", 16)} Lista</span><span>${ic("tasks", 16)} Tarefas</span><span>${ic("mega", 16)} Avisos</span></div>
+    <span class="btn sm">Conhecer o plano · ${PRICE}/mês</span></button>`;
+}
+function viewLocked(title, icon, text) {
+  return topBar(title, "Plano completo") + `<section class="card paywall">
+    <span class="lock-ico big">${ic(icon, 28)}</span><h2>${title}</h2><p>${text}</p>
+    <ul class="feat-list"><li>${ic("tick", 16)} Lista de compras com aviso de "fulano comprou"</li><li>${ic("tick", 16)} Tarefas da casa em checklist</li><li>${ic("tick", 16)} Mural de avisos com notificação</li><li>${ic("tick", 16)} Até ${MAX_MEMBERS} pessoas na casa</li></ul>
+    <button class="btn" data-act="plano">Ver o plano · ${PRICE}/mês</button></section>`;
 }
 function heroArt() {
   return `<svg class="hero-art" viewBox="0 0 92 92" aria-hidden="true">
@@ -328,6 +390,7 @@ function shopItem(i) {
     ${delBtn("shopping", i.id, i.name)}</li>`;
 }
 function viewLista() {
+  if (!isPaid()) return viewLocked("Lista de compras", "cart", "Todo mundo vê o que está faltando e recebe aviso quando alguém compra.");
   const pend = S.shopping.filter((i) => !i.done).sort((a, b) => b.createdAt - a.createdAt);
   const got = S.shopping.filter((i) => i.done).sort((a, b) => b.createdAt - a.createdAt);
   return topBar("Lista de compras", pend.length ? `${pend.length} ${pend.length === 1 ? "item" : "itens"} para comprar` : "Nada faltando por enquanto") + statusBar() +
@@ -337,6 +400,7 @@ function viewLista() {
 }
 
 function viewTarefas() {
+  if (!isPaid()) return viewLocked("Tarefas da casa", "tasks", "Divida as tarefas e veja quem já fez a sua parte.");
   const me = meMember();
   let list = [...S.chores].sort((a, b) => a.done - b.done || a.createdAt - b.createdAt);
   if (S.cfilter === "minhas" && me) list = list.filter((c) => c.who === me.id || c.who === "casa");
@@ -358,6 +422,7 @@ function viewTarefas() {
 }
 
 function viewAvisos() {
+  if (!isPaid()) return viewLocked("Mural de avisos", "mega", "Recados que chegam no celular de todo mundo da casa.");
   const list = [...S.notices].sort((a, b) => b.pinned - a.pinned || b.createdAt - a.createdAt);
   return topBar("Mural de avisos", "Recados para todo mundo ver") + statusBar() +
     `<form class="card compose" data-form="notice"><textarea id="notice-text" name="text" maxlength="1000" placeholder="Escreva um aviso para a casa…" aria-label="Aviso"></textarea>
@@ -392,7 +457,7 @@ function render() {
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch {} } }
   renderNav();
 }
-function rerender() { render(); if (S.sheet === "members" || S.sheet === "notif") renderSheet(); }
+function rerender() { render(); if (["members", "notif", "plano"].includes(S.sheet)) renderSheet(); }
 
 /* ---------- painéis ---------- */
 function whoPicks(name, def) {
@@ -423,29 +488,52 @@ function notifSheet() {
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
 }
 function membersSheet() {
-  const admin = isAdmin();
-  return `<h3>Moradores</h3><p class="hint">${admin ? "Cadastre cada pessoa com o e-mail da conta Google que ela usa. Só esses e-mails conseguem entrar." : "Só quem administra a casa pode adicionar ou remover moradores."}</p>
-    <div>${S.members.map((m) => {
-      const isMe = m.email === myEmail(), adm = S.admins.includes(m.email);
-      return `<div class="mem">${avatar(m.id, "sm")}<div class="grow"><b>${esc(m.name)}${isMe ? ' <span class="me-tag">Você</span>' : ""}${adm ? ' <span class="tag">admin</span>' : ""}</b><small>${esc(m.email)}</small></div>
-        ${admin && !isMe ? `<button class="small-btn" data-act="toggle-admin" data-id="${esc(m.id)}">${adm ? "Tirar admin" : "Tornar admin"}</button>
-        <button class="icon-btn ${S.armed === "m:" + m.id ? "armed" : ""}" data-act="del-member" data-id="${esc(m.id)}" aria-label="Remover ${esc(m.name)}">${S.armed === "m:" + m.id ? "Remover?" : ic("trash", 18)}</button>` : ""}</div>`;
-    }).join("")}</div>
-    ${admin && S.members.length < 12 ? `<form class="stack" data-form="member" autocomplete="off">
-      <div class="two"><label class="field"><span>NOME</span><input name="name" required maxlength="40" placeholder="Ex.: Beto"></label>
-      <label class="field"><span>E-MAIL GOOGLE</span><input name="email" type="email" required maxlength="120" placeholder="nome@gmail.com" autocapitalize="off"></label></div>
-      <button class="btn">Adicionar morador</button></form>` : ""}
-    <div class="actions"><button type="button" class="btn ghost" data-act="logout">Sair da conta</button><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
+  const admin = isAdmin(), code = fmtCode(S.casa.code), busy = S.busy ? "disabled" : "";
+  return `<h3>${esc(S.casa.name || "Minha casa")}</h3>
+    <div class="field"><span>CÓDIGO DA CASA</span>
+      <div class="code-box">${esc(code)}</div>
+      <div class="row-btns"><button class="btn sm" data-act="share-code">Enviar o código</button><button class="btn sm ghost" data-act="copy-code">${ic("copy", 16)} Copiar</button>
+      ${admin ? `<button class="text-btn ${S.armed === "regen" ? "armed" : ""}" data-act="regen-code" ${busy}>${S.armed === "regen" ? "Confirmar: o código atual para de valer" : "Gerar novo código"}</button>` : ""}</div>
+      <span class="small muted">Quem tiver o código entra com o Google e toca em "Tenho um código".</span></div>
+    <div class="field"><span>MORADORES · ${S.members.length} DE ${MAX_MEMBERS}</span><div>${S.members.map((m) => {
+      const isMe = m.uid && m.uid === myUid(), adm = m.uid && S.admins.includes(m.uid);
+      return `<div class="mem">${avatar(m.id, "sm")}<div class="grow"><b>${esc(m.name)}${isMe ? ' <span class="me-tag">Você</span>' : ""}${adm ? ' <span class="tag">admin</span>' : ""}</b>${m.uid ? "" : '<small>ainda não entrou no app novo</small>'}</div>
+        ${admin && !isMe ? `${m.uid ? `<button class="small-btn" data-act="toggle-admin" data-id="${esc(m.id)}" ${busy}>${adm ? "Tirar admin" : "Tornar admin"}</button>` : ""}
+        <button class="icon-btn ${S.armed === "m:" + m.id ? "armed" : ""}" data-act="del-member" data-id="${esc(m.id)}" aria-label="Remover ${esc(m.name)}" ${busy}>${S.armed === "m:" + m.id ? "Remover?" : ic("trash", 18)}</button>` : ""}</div>`;
+    }).join("")}</div></div>
+    <button class="plan-row" data-act="plano">${ic("star", 18)}<span>${S.casa.plan === "completo" ? "Plano completo" : isPaid() ? `Teste grátis · ${trialDaysLeft()} dia${trialDaysLeft() === 1 ? "" : "s"}` : "Plano grátis (só agenda)"}</span>${ic("chevR", 16)}</button>
+    <div class="field"><span>SUA CONTA</span>
+      <div class="account-btns">
+        <button class="text-btn self-start" data-act="logout">Sair da conta neste aparelho</button>
+        <button class="text-btn self-start ${S.armed === "leave" ? "armed" : ""}" data-act="leave" ${busy}>${S.armed === "leave" ? (S.members.length === 1 ? "Confirmar: a casa e tudo nela serão apagados" : "Confirmar: sair da casa") : "Sair da casa"}</button>
+        <a class="text-btn self-start" href="/privacidade.html">Privacidade e dados</a>
+        <button class="text-btn self-start danger ${S.armed === "delacc" ? "armed" : ""}" data-act="delete-account" ${busy}>${S.armed === "delacc" ? "Confirmar: apagar minha conta" : "Apagar minha conta e meus dados"}</button>
+      </div></div>
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
+}
+function planSheet() {
+  const st = S.casa.plan === "completo" ? `<div class="notice-bar ok">${ic("tick", 18)}<div><b>Sua casa está no plano completo.</b></div></div>`
+    : isPaid() ? `<div class="notice-bar">${ic("star", 18)}<div><b>Teste grátis:</b> ${trialDaysLeft() === 1 ? "falta 1 dia" : `faltam ${trialDaysLeft()} dias`}. Depois, a agenda continua grátis.</div></div>`
+    : `<div class="notice-bar">${ic("info", 18)}<div>Sua casa está no <b>plano grátis</b>: só a agenda.</div></div>`;
+  return `<h3>Planos do Mordomo</h3>${st}
+    <div class="plans">
+      <div class="plan"><b>Grátis</b><span class="price">R$ 0</span><ul><li>${ic("tick", 14)} Agenda da casa</li><li>${ic("tick", 14)} Até ${MAX_MEMBERS} pessoas</li></ul></div>
+      <div class="plan best"><b>Completo</b><span class="price">${PRICE}<small>/mês</small></span><ul><li>${ic("tick", 14)} Tudo do grátis</li><li>${ic("tick", 14)} Lista de compras</li><li>${ic("tick", 14)} Tarefas da casa</li><li>${ic("tick", 14)} Mural de avisos</li><li>${ic("tick", 14)} Notificações no celular</li></ul></div>
+    </div>
+    ${S.casa.plan === "completo" ? "" : `<button class="btn" data-act="subscribe">Assinar o plano completo</button>`}
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
 }
 function renderSheet() {
   const p = document.getElementById("panel"), k = S.sheet, def = meId() || "casa";
+  const lockedKind = (kind) => (isPaid() ? `data-act="new" data-kind="${kind}"` : `data-act="plano"`);
+  const lk = isPaid() ? "" : `<i class="mini-lock">${ic("lock", 14)}</i>`;
   let h = '<div class="grab"></div>';
   if (k === "choose") {
     h += `<h3>Adicionar</h3><div class="choose">
       <button data-act="new" data-kind="event"><span class="ico">${ic("cal")}</span>Compromisso</button>
-      <button data-act="new" data-kind="shop"><span class="ico">${ic("cart")}</span>Item de compra</button>
-      <button data-act="new" data-kind="chore"><span class="ico">${ic("tasks")}</span>Tarefa</button>
-      <button data-act="new" data-kind="notice"><span class="ico">${ic("mega")}</span>Aviso</button></div>`;
+      <button ${lockedKind("shop")}><span class="ico">${ic("cart")}</span>Item de compra${lk}</button>
+      <button ${lockedKind("chore")}><span class="ico">${ic("tasks")}</span>Tarefa${lk}</button>
+      <button ${lockedKind("notice")}><span class="ico">${ic("mega")}</span>Aviso${lk}</button></div>`;
   } else if (k === "event") {
     h += `<h3>Novo compromisso</h3><form data-form="event" class="stack" autocomplete="off">
       <label class="field"><span>O QUÊ</span><input name="title" required maxlength="120" placeholder="Ex.: Dentista, reunião da escola"></label>
@@ -472,6 +560,7 @@ function renderSheet() {
       <div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Publicar</button></div></form>`;
   } else if (k === "members") h += membersSheet();
   else if (k === "notif") h += notifSheet();
+  else if (k === "plano") h += planSheet();
 
   const focusedName = p.contains(document.activeElement) ? document.activeElement.name : null;
   const keep = {};
@@ -483,7 +572,7 @@ function renderSheet() {
 function openSheet(k) {
   S.sheet = k; renderSheet();
   document.getElementById("sheet").hidden = false;
-  if (!["members", "notif"].includes(k)) setTimeout(() => document.querySelector("#panel input:not([type=radio]):not([type=checkbox]), #panel textarea")?.focus(), 60);
+  if (!["members", "notif", "plano", "choose"].includes(k)) setTimeout(() => document.querySelector("#panel input:not([type=radio]):not([type=checkbox]), #panel textarea")?.focus(), 60);
 }
 function closeSheet() { S.sheet = null; document.getElementById("sheet").hidden = true; }
 
@@ -517,7 +606,7 @@ async function swRegistration() {
 const tokenOpts = (reg) => (VAPID && !VAPID.startsWith("COLE") ? { vapidKey: VAPID, serviceWorkerRegistration: reg } : { serviceWorkerRegistration: reg });
 async function saveToken(token) {
   S.push.token = token; lsSet("casa.token", token);
-  await setDoc(doc(db, "tokens", uid()), { tokens: arrayUnion(token), email: myEmail(), origin: location.origin, updatedAt: Date.now() }, { merge: true });
+  await setDoc(tokRef(), { tokens: arrayUnion(token), origin: location.origin, updatedAt: Date.now() }, { merge: true });
 }
 async function enablePush() {
   if (S.push.busy) return;
@@ -539,7 +628,7 @@ async function enablePush() {
 async function disablePush() {
   const t = S.push.token;
   try { if (messaging) await deleteToken(messaging); } catch {}
-  if (t) run(setDoc(doc(db, "tokens", uid()), { tokens: arrayRemove(t) }, { merge: true }));
+  if (t && S.casaId) run(setDoc(tokRef(), { tokens: arrayRemove(t) }, { merge: true }));
   S.push.token = null; lsSet("casa.token", null); rerender();
   toast("Notificações desligadas neste aparelho.");
 }
@@ -552,58 +641,84 @@ async function refreshPush() {
     if (token && (token !== S.push.token || !S.myTokens.includes(token))) {
       const old = S.push.token;
       await saveToken(token);
-      if (old && old !== token) run(setDoc(doc(db, "tokens", uid()), { tokens: arrayRemove(old) }, { merge: true }));
+      if (old && old !== token) run(setDoc(tokRef(), { tokens: arrayRemove(old) }, { merge: true }));
     }
   } catch (e) { console.warn("refreshPush", e); }
 }
 
 /* ---------- sincronização ---------- */
-function stopAll() { unsubs.forEach((u) => u()); unsubs = []; dataStarted = false; S.loaded = new Set(); if (cfgUnsub) { cfgUnsub(); cfgUnsub = null; } }
-function watchConfig() {
-  if (cfgUnsub) cfgUnsub();
-  cfgUnsub = onSnapshot(doc(db, "casa", "config"), { includeMetadataChanges: true }, (snap) => {
-    if (!snap.exists()) { if (!snap.metadata.fromCache) { S.phase = "claim"; rerender(); } return; }
+function stopData() { unsubs.forEach((u) => u()); unsubs = []; dataStarted = false; S.loaded = new Set(); }
+function leaveLocal() {
+  if (casaUnsub) { casaUnsub(); casaUnsub = null; }
+  stopData(); S.casaId = null; S.members = []; S.admins = []; COLS.forEach((c) => { S[c] = []; });
+  S.casa = { name: "", code: "", plan: "gratis", trialEndsAt: 0 };
+}
+function stopAll() { leaveLocal(); }
+// Pergunta ao servidor em que casa a pessoa está (e migra a casa antiga, se for o caso).
+async function resolveHouse() {
+  S.phase = "checking"; rerender();
+  try {
+    const r = await api("me");
+    if (r.casaId) { if (r.migrated) toast("Sua casa foi levada para a nova versão do Mordomo."); watchHouse(r.casaId); }
+    else { leaveLocal(); S.phase = "onboard"; S.onboard = "choose"; rerender(); }
+  } catch (e) { S.phase = "error"; S.err = e.message; rerender(); }
+}
+function watchHouse(casaId) {
+  leaveLocal();
+  S.casaId = casaId;
+  casaUnsub = onSnapshot(doc(db, "casas", casaId), (snap) => {
+    if (!snap.exists() || !(snap.data().memberUids || []).includes(myUid())) {
+      if (snap.metadata.fromCache) return;
+      leaveLocal(); resolveHouse(); return;
+    }
+    houseErrors = 0;
     const d = snap.data();
+    const wasPaid = isPaid();
     S.members = clean.members(d.members);
-    S.emails = Array.isArray(d.emails) ? d.emails.map((e) => String(e).toLowerCase()) : [];
-    S.admins = Array.isArray(d.admins) ? d.admins.map((e) => String(e).toLowerCase()) : [];
-    if (!S.emails.includes(myEmail())) { S.phase = "noaccess"; stopData(); }
-    else { S.phase = "app"; if (!snap.metadata.hasPendingWrites) startData(); }
+    S.admins = Array.isArray(d.admins) ? d.admins : [];
+    S.casa = { name: str(d.name, 40), code: str(d.code, 12), plan: d.plan === "completo" ? "completo" : "gratis", trialEndsAt: num(d.trialEndsAt) };
+    S.phase = "app";
+    if (dataStarted && wasPaid !== isPaid()) stopData(); // mudou o plano: reabre as listas certas
+    startData();
     rerender();
   }, (err) => {
-    console.warn(err);
-    S.phase = "noaccess"; stopData(); rerender();
+    console.warn("casa", err);
+    leaveLocal();
+    if (++houseErrors > 2) { S.phase = "error"; S.err = "Não consegui abrir a sua casa. Confira a internet e tente de novo."; rerender(); }
+    else setTimeout(resolveHouse, 1500 * houseErrors);
   });
 }
-function stopData() { unsubs.forEach((u) => u()); unsubs = []; dataStarted = false; S.loaded = new Set(); }
 function listenCol(col, attempt = 0) {
-  const un = onSnapshot(collection(db, col), (snap) => {
+  const un = onSnapshot(cref(col), (snap) => {
     S[col] = snap.docs.map((d) => clean[col]({ ...d.data(), id: d.id }));
     S.loaded.add(col); rerender();
   }, (err) => {
     console.warn(col, err);
-    // Logo depois de criar a casa ou de ser cadastrado, o servidor pode ainda não ter a
-    // configuração nova: tenta de novo algumas vezes antes de desistir.
+    // Logo depois de entrar na casa o servidor pode demorar um instante: tenta de novo algumas vezes.
     if (dataStarted && err.code === "permission-denied" && attempt < 6) setTimeout(() => { if (dataStarted) listenCol(col, attempt + 1); }, 1500 * (attempt + 1));
     else { S.loaded.add(col); rerender(); }
   });
   unsubs.push(un);
 }
+let onMessageSet = false;
 function startData() {
   if (dataStarted) return;
   dataStarted = true;
-  for (const col of COLS) listenCol(col);
-  unsubs.push(onSnapshot(doc(db, "tokens", uid()), (snap) => {
+  for (const col of activeCols()) listenCol(col);
+  unsubs.push(onSnapshot(tokRef(), (snap) => {
     const d = snap.exists() ? snap.data() : {};
     S.prefs = { ...DEFAULT_PREFS, ...(d.prefs || {}) };
     S.myTokens = Array.isArray(d.tokens) ? d.tokens : [];
     rerender();
   }, () => {}));
   refreshPush();
-  if (messaging) onMessage(messaging, (payload) => {
-    const n = payload.notification || {};
-    toast([n.title, n.body].filter(Boolean).join(": "));
-  });
+  if (messaging && !onMessageSet) {
+    onMessageSet = true;
+    onMessage(messaging, (payload) => {
+      const n = payload.notification || {};
+      toast([n.title, n.body].filter(Boolean).join(": "));
+    });
+  }
 }
 
 /* ---------- eventos ---------- */
@@ -623,12 +738,37 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "logout") {
     closeSheet();
-    if (S.push.token && auth.currentUser && S.phase === "app") { try { await setDoc(doc(db, "tokens", uid()), { tokens: arrayRemove(S.push.token) }, { merge: true }); } catch {} }
+    if (S.push.token && auth.currentUser && S.casaId) { try { await setDoc(tokRef(), { tokens: arrayRemove(S.push.token) }, { merge: true }); } catch {} }
     try { if (messaging) await deleteToken(messaging); } catch {}
     S.push.token = null; lsSet("casa.token", null);
     stopAll(); await signOut(auth); return;
   }
-  if (a === "retry") { S.phase = "checking"; render(); watchConfig(); return; }
+  if (a === "retry") { houseErrors = 0; resolveHouse(); return; }
+  if (a === "onboard") { S.onboard = t.dataset.v; return render(); }
+  if (a === "plano") return openSheet("plano");
+  if (a === "subscribe") { toast("A assinatura pelo app chega em breve. Por enquanto, fale com quem te indicou o Mordomo."); return; }
+  if (a === "copy-code" || a === "share-code") {
+    const code = fmtCode(S.casa.code);
+    const text = `Entra na nossa casa no Mordomo! Abra ${location.origin}, entre com o Google, toque em "Tenho um código" e use o código ${code}`;
+    if (a === "share-code" && navigator.share) { try { await navigator.share({ title: "Mordomo", text }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+    if (a === "share-code") { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener"); return; }
+    try { await navigator.clipboard.writeText(code); toast(`Código ${code} copiado`); } catch { toast(`O código é ${code}`); }
+    return;
+  }
+  if (a === "regen-code") { if (isAdmin() && arm("regen")) { const r = await doApi("regen-code"); if (r) toast(`Novo código: ${fmtCode(r.code)}`); } return; }
+  if (a === "leave") {
+    if (!arm("leave")) return;
+    const r = await doApi("leave"); if (!r) return;
+    closeSheet(); leaveLocal(); toast("Você saiu da casa."); resolveHouse(); return;
+  }
+  if (a === "delete-account") {
+    if (!arm("delacc")) return;
+    const r = await doApi("delete-account"); if (!r) return;
+    closeSheet(); leaveLocal();
+    try { if (messaging) await deleteToken(messaging); } catch {}
+    S.push.token = null; lsSet("casa.token", null);
+    await signOut(auth).catch(() => {}); toast("Sua conta e seus dados foram apagados."); return;
+  }
   if (a === "members") return openSheet("members");
   if (a === "notif") return openSheet("notif");
   if (a === "hide-push-hint") { lsSet("casa.pushHint", "no"); return render(); }
@@ -636,11 +776,12 @@ document.addEventListener("click", async (e) => {
   if (a === "push-disable") return disablePush();
   if (a === "install") { const ev = S.installEvt; S.installEvt = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } return rerender(); }
   if (a === "fab") {
+    if (PAID_VIEWS.includes(S.view) && !isPaid()) return openSheet("plano");
     if (S.view === "lista") { document.getElementById("shop-name")?.focus(); return; }
     if (S.view === "avisos") { document.getElementById("notice-text")?.focus(); return; }
     return openSheet({ inicio: "choose", agenda: "event", tarefas: "chore" }[S.view]);
   }
-  if (a === "new") return openSheet(t.dataset.kind);
+  if (a === "new") return openSheet(["shop", "chore", "notice"].includes(t.dataset.kind) && !isPaid() ? "plano" : t.dataset.kind);
   if (a === "cal-prev" || a === "cal-next") { let { y, m } = S.cal; m += a === "cal-next" ? 1 : -1; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } S.cal = { y, m }; return render(); }
   if (a === "go-today") { const n = new Date(); S.sel = ymd(n); S.cal = { y: n.getFullYear(), m: n.getMonth() }; return render(); }
   if (a === "pick-day") { S.sel = t.dataset.d; return render(); }
@@ -652,23 +793,15 @@ document.addEventListener("click", async (e) => {
   if (a === "del") { const col = t.dataset.col; if (COLS.includes(col) && arm(`${col}:${id}`)) remove(col, id); return; }
   if (a === "clear-bought") { if (arm("clear")) { S.shopping.filter((x) => x.done).forEach((i) => remove("shopping", i.id)); toast("Lista limpa"); } return; }
   if (a === "reset-week") { if (arm("reset")) { S.chores.filter((x) => x.done).forEach((c) => patch("chores", c.id, { done: false, doneBy: "", doneAt: null })); toast("Tarefas desmarcadas. Boa semana!"); } return; }
-  if (a === "del-member") {
-    if (!isAdmin()) return;
-    if (arm("m:" + id)) { const m = member(id); saveConfig(S.members.filter((x) => x.id !== id), S.admins.filter((e) => e !== m?.email)); }
-    return;
-  }
-  if (a === "toggle-admin") {
-    const m = member(id); if (!m || !isAdmin()) return;
-    const admins = S.admins.includes(m.email) ? S.admins.filter((e) => e !== m.email) : [...S.admins, m.email];
-    saveConfig(S.members, admins); return;
-  }
+  if (a === "del-member") { if (isAdmin() && arm("m:" + id)) await doApi("remove", { memberId: id }, "Morador removido."); return; }
+  if (a === "toggle-admin") { if (isAdmin()) await doApi("admin", { memberId: id }); return; }
 });
 
 document.addEventListener("change", (e) => {
   const el = e.target.closest("[data-pref]"); if (!el) return;
   const k = el.dataset.pref;
   S.prefs = { ...S.prefs, [k]: el.checked };
-  run(setDoc(doc(db, "tokens", uid()), { prefs: { [k]: el.checked }, email: myEmail(), updatedAt: Date.now() }, { merge: true }));
+  if (S.casaId) run(setDoc(tokRef(), { prefs: { [k]: el.checked }, updatedAt: Date.now() }, { merge: true }));
 });
 
 document.addEventListener("submit", (e) => {
@@ -677,12 +810,11 @@ document.addEventListener("submit", (e) => {
   const k = f.dataset.form, fd = new FormData(f), g = (n) => String(fd.get(n) || "").trim();
   const by = meId();
   const inSheet = f.closest("#panel");
-  if (k === "claim") {
-    const name = g("name").slice(0, 40); if (!name) return;
-    const me = { id: "m" + Date.now().toString(36), name, color: PALETTE[0], email: myEmail() };
-    S.phase = "checking"; render();
-    setDoc(doc(db, "casa", "config"), { members: [me], emails: [myEmail()], admins: [myEmail()], createdAt: Date.now(), updatedAt: Date.now() })
-      .catch((err) => { fail(err); S.phase = "claim"; render(); });
+  if (k === "create" || k === "join") {
+    if (S.busy) return;
+    const data = k === "create" ? { houseName: g("houseName"), name: g("name") } : { code: g("code"), name: g("name") };
+    doApi(k, data).then((r) => { if (r && r.casaId) { S.phase = "checking"; watchHouse(r.casaId); toast(k === "create" ? "Casa criada!" : "Você entrou na casa!"); } });
+    return;
   } else if (k === "shop") {
     const name = g("name").slice(0, 80); if (!name) return;
     f.reset();
@@ -703,16 +835,6 @@ document.addEventListener("submit", (e) => {
     f.reset();
     add("notices", { text, pinned, by }, "avisos");
     if (inSheet) closeSheet(); toast("Aviso publicado");
-  } else if (k === "member") {
-    if (!isAdmin()) return;
-    const name = g("name").slice(0, 40), email = g("email").toLowerCase().slice(0, 120);
-    if (!name || !isEmail(email)) { toast("Confira o nome e o e-mail."); return; }
-    if (S.members.some((m) => m.email === email)) { toast("Esse e-mail já está na casa."); return; }
-    const used = new Set(S.members.map((m) => m.color));
-    const color = PALETTE.find((c) => !used.has(c)) || PALETTE[S.members.length % PALETTE.length];
-    f.reset();
-    saveConfig([...S.members, { id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, color, email }]);
-    toast(`${name} foi adicionado(a). Mande o link do app!`);
   }
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.sheet) closeSheet(); });
@@ -731,8 +853,7 @@ if (CONFIGURED) {
   getRedirectResult(auth).catch((err) => { if (err && err.code !== "auth/no-auth-event") toast("Não deu para entrar. Tente de novo."); });
   onAuthStateChanged(auth, (user) => {
     S.user = user;
-    if (!user) { stopAll(); S.phase = "signedout"; S.members = []; COLS.forEach((c) => { S[c] = []; }); closeSheet(); rerender(); return; }
-    S.phase = "checking"; rerender();
-    watchConfig();
+    if (!user) { stopAll(); S.phase = "signedout"; closeSheet(); rerender(); return; }
+    resolveHouse();
   });
 }
