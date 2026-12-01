@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel do Mordomo</title>
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Painel: números no topo, funis lado a lado, séries diárias e tabela de casas. */
+:root{
+  --bg:#FBF9FF; --surface:#FFFFFF; --surface-2:#F5F1FD; --line:#ECE5F8; --grid:#EEE9F7;
+  --fg:#1D1530; --muted:#655C7E; --mark:#7A58DC; --mark-soft:#E6DBFD; --hit:rgba(122,88,220,.08);
+  --ok:#2C9467; --warn:#B7791F;
+  --font-display:'Outfit',ui-sans-serif,system-ui,sans-serif; --font-body:'Manrope',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#110D18; --surface:#1B1627; --surface-2:#241D33; --line:#302743; --grid:#2A2239;
+  --fg:#F3EFFB; --muted:#AFA5C6; --mark:#9877EE; --mark-soft:#3A2D5E; --hit:rgba(152,119,238,.12);
+  --ok:#5CCB98; --warn:#E8B44C; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5}
+h1,h2{font-family:var(--font-display);letter-spacing:-.01em;margin:0}
+h1{font-size:30px} h2{font-size:19px}
+p{margin:0}
+.app{max-width:1180px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px}
+.muted{color:var(--muted)} .small{font-size:13.5px} .center{text-align:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.btn{border:0;border-radius:999px;padding:11px 20px;font:inherit;font-weight:700;background:var(--mark);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.link{border:0;background:none;color:var(--mark);font:inherit;font-weight:700;cursor:pointer}
+.gate{max-width:440px;margin:12vh auto 0;align-items:flex-start}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.head-actions{display:flex;gap:10px;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.t-label{font-size:13px;font-weight:700;color:var(--muted)}
+.t-value{font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
+.t-sub{font-size:12.5px;color:var(--muted)}
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}.t-value{font-size:28px}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+.funnel{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.f-head{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.f-head em{font-style:normal;font-weight:500;color:var(--muted);font-size:12.5px}
+.f-head b{font-variant-numeric:tabular-nums}
+.f-track{height:12px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.f-track i{display:block;height:100%;border-radius:4px;background:var(--mark)}
+.f-conv{font-size:12.5px;color:var(--muted)}
+.plans{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.plan-chip{background:var(--surface-2);border-radius:999px;padding:6px 12px;font-size:13.5px}
+.chart{position:relative}
+.chart svg{width:100%;height:auto;display:block}
+.grid{stroke:var(--grid);stroke-width:1}
+.ax{fill:var(--muted);font-size:11px;font-family:var(--font-body)}
+.bar{fill:var(--mark)}
+.hit{fill:transparent;cursor:pointer}
+.hit.on{fill:var(--hit)}
+.tip{position:absolute;top:0;width:140px;background:var(--fg);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;pointer-events:none}
+.tbl summary{cursor:pointer;color:var(--mark);font-weight:700;font-size:13px}
+.tbl table{margin-top:8px;font-size:13px;border-collapse:collapse}
+.tbl td,.tbl th{padding:3px 12px 3px 0;text-align:left}
+.hbars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.hbars li{display:grid;grid-template-columns:170px 1fr 48px;align-items:center;gap:12px}
+.hbars .f-track{margin-top:0}
+.hbars b{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.hbars li{grid-template-columns:1fr 40px}.hbars .f-track{grid-column:1 / -1;order:3}}
+.table-wrap{overflow-x:auto}
+table.houses{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+.houses th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:700;padding:8px;border-bottom:1px solid var(--line)}
+.houses td{padding:9px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--surface-2)}
+.p-pagante{background:var(--mark);color:#fff}
+.p-teste{background:var(--mark-soft)}
+</style>
+</head>
+<body>
+<main class="app" id="main"><p class="muted center">Carregando…</p></main>
+<script src="/firebase-config.js"></script>
+<script type="module" src="/admin.js"></script>
+</body>
+</html>

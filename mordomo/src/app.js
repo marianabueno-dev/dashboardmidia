@@ -931,7 +931,12 @@ if (CONFIGURED) {
   getRedirectResult(auth).catch((err) => { if (err && err.code !== "auth/no-auth-event") toast("Não deu para entrar. Tente de novo."); });
   onAuthStateChanged(auth, (user) => {
     S.user = user;
-    if (!user) { stopAll(); S.phase = "signedout"; closeSheet(); rerender(); return; }
+    if (!user) {
+      stopAll(); S.phase = "signedout"; closeSheet(); rerender();
+      // Contador anônimo para o painel de gestão (quantas vezes a tela de entrada foi aberta).
+      if (!EMU && !window.__appViewSent) { window.__appViewSent = true; try { navigator.sendBeacon("/api/track", new Blob([JSON.stringify({ e: "app_view" })], { type: "application/json" })); } catch {} }
+      return;
+    }
     resolveHouse();
   });
 }

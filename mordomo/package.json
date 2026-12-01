@@ -3,7 +3,7 @@
   "private": true,
   "description": "Mordomo: agenda, lista de compras, tarefas e mural da casa, com notificações (Firebase + Netlify).",
   "scripts": {
-    "build": "node scripts/gen-rules.mjs && esbuild src/app.js --bundle --format=esm --minify --target=es2020 --outfile=public/app.js && esbuild src/sw.js --bundle --format=iife --minify --target=es2020 --outfile=public/firebase-messaging-sw.js"
+    "build": "node scripts/gen-rules.mjs && esbuild src/app.js --bundle --format=esm --minify --target=es2020 --outfile=public/app.js && esbuild src/sw.js --bundle --format=iife --minify --target=es2020 --outfile=public/firebase-messaging-sw.js && esbuild src/admin.js --bundle --format=esm --minify --target=es2020 --outfile=public/admin.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

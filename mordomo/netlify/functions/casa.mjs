@@ -168,7 +168,13 @@ export default async (req) => {
 
     switch (body.action) {
       case "me": {
-        if (house) return json({ casaId: house.id });
+        // Para o painel de gestão: quando a pessoa (e a casa) abriu o app pela última vez.
+        const seen = Date.now();
+        await db.collection("users").doc(uid).set({ lastSeenAt: seen }, { merge: true }).catch(() => {});
+        if (house) {
+          await house.ref.update({ lastActiveAt: seen }).catch(() => {});
+          return json({ casaId: house.id });
+        }
         if (user.email_verified && email) {
           const pending = await claimPending(db, uid, email);
           if (pending) return json({ casaId: pending });
