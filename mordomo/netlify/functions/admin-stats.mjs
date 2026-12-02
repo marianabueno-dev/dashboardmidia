@@ -126,11 +126,12 @@ export default async (req) => {
   if (endingSoon.length) alerts.push({ level: "info", title: `${endingSoon.length} casa(s) terminam o teste em até 2 dias`, text: "Bom momento para lembrar do plano completo." });
   const paidNoHouse = subs.filter((s) => s.active && !s.hasHouse);
   if (paidNoHouse.length) alerts.push({ level: "warn", title: `${paidNoHouse.length} assinatura(s) sem casa no app`, text: `Pagaram, mas ainda não há casa com esse e-mail Google: ${paidNoHouse.map((s) => s.email).join(", ")}. Vale chamar para criar a casa com o mesmo e-mail da compra.` });
-  const ignored = logSnap.docs.filter((d) => d.data().reason === "chave de origem diferente").length;
+  // Só conta envios com número de fatura de verdade (testes de URL e de segurança vêm sem fatura).
+  const ignored = logSnap.docs.filter((d) => { const v = d.data(); return v.reason === "chave de origem diferente" && v.invoice && v.invoice !== "0"; }).length;
   if (ignored) alerts.push({ level: "warn", title: `${ignored} envio(s) da Eduzz recusados na semana`, text: "Chegaram com uma chave de origem diferente da configurada. Se não foi um teste, confira a EDUZZ_ORIGIN_SECRET no Netlify." });
-  if (!env("EDUZZ_WEBHOOK_SECRET")) alerts.push({ level: "todo", title: "Webhook de reforço da Eduzz", text: "Opcional: garante o bloqueio quando uma assinatura é cancelada.", badge: "Falta ligar" });
+  if (!env("EDUZZ_WEBHOOK_SECRET")) alerts.push({ level: "todo", title: "Webhook de reforço da Eduzz (opcional)", text: "A entrega customizada já libera e bloqueia o plano. O webhook é uma segunda garantia para cancelamentos.", badge: "Falta ligar" });
   const silent = [...houses.values()].filter((h) => h.people && !h.notif);
-  if (silent.length) alerts.push({ level: "info", title: `${silent.length} casa(s) sem ninguém com notificação ativa`, text: "Mande o vídeo de como ativar as notificações para essas famílias." });
+  if (silent.length) alerts.push({ level: "info", title: `${silent.length} casa(s) sem ninguém com notificação ativa`, text: "O app já mostra um lembrete na tela inicial. Para reforçar, mande no grupo da família ou das clientes o passo a passo com vídeo: mordomoapp.netlify.app/conheca#notificacoes" });
 
   return json({
     generatedAt: now, price: PRICE, days, trackingSince,

@@ -305,7 +305,7 @@ function viewHome() {
 
   if (!pushOn() && S.push.support !== "unsupported" && S.push.permission !== "denied" && lsGet("casa.pushHint") !== "no") {
     html += `<section class="card push-card"><div class="push-ico">${ic("bell", 22)}</div><div class="grow"><b>Receba os avisos no celular</b><span>Novo aviso no mural, alguém comprou algo da lista…</span></div>
-      <div class="push-actions"><button class="btn sm" data-act="notif">Ativar</button><button class="text-btn" data-act="hide-push-hint" aria-label="Agora não">Agora não</button></div></section>`;
+      <div class="push-actions"><button class="btn sm" data-act="notif">Ativar</button><a class="text-btn" href="/conheca#notificacoes">Ver como ativar</a><button class="text-btn" data-act="hide-push-hint" aria-label="Agora não">Agora não</button></div></section>`;
   }
   if (S.casa.plan !== "completo" && isPaid()) {
     const d = trialDaysLeft();
@@ -518,6 +518,7 @@ function notifSheet() {
       <span class="small muted">Vale para todos os seus aparelhos. Você não recebe aviso do que você mesmo fez.</span></div>
     ${pushOn() ? `<button class="text-btn self-start" data-act="push-disable">Desligar neste aparelho</button>` : ""}
     ${S.installEvt ? `<button class="btn ghost" data-act="install">Instalar o app na tela inicial</button>` : ""}
+    ${pushOn() ? "" : `<a class="text-btn self-start" href="/conheca#notificacoes">Ver o passo a passo com vídeo</a>`}
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
 }
 function membersSheet() {
