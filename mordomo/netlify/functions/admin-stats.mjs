@@ -129,6 +129,8 @@ export default async (req) => {
   // Só conta envios com número de fatura de verdade (testes de URL e de segurança vêm sem fatura).
   const ignored = logSnap.docs.filter((d) => { const v = d.data(); return v.reason === "chave de origem diferente" && v.invoice && v.invoice !== "0"; }).length;
   if (ignored) alerts.push({ level: "warn", title: `${ignored} envio(s) da Eduzz recusados na semana`, text: "Chegaram com uma chave de origem diferente da configurada. Se não foi um teste, confira a EDUZZ_ORIGIN_SECRET no Netlify." });
+  const badSig = logSnap.docs.filter((d) => { const v = d.data(); return v.source === "webhook" && v.reason === "assinatura inválida"; }).length;
+  if (badSig) alerts.push({ level: "warn", title: `${badSig} evento(s) do webhook da Eduzz com assinatura inválida na semana`, text: "Foram ignorados. Confira se a EDUZZ_WEBHOOK_SECRET no Netlify é a mesma chave secreta mostrada na configuração do webhook na Eduzz e publique de novo." });
   if (!env("EDUZZ_WEBHOOK_SECRET")) alerts.push({ level: "todo", title: "Webhook de reforço da Eduzz (opcional)", text: "A entrega customizada já libera e bloqueia o plano. O webhook é uma segunda garantia para cancelamentos.", badge: "Falta ligar" });
   const silent = [...houses.values()].filter((h) => h.people && !h.notif);
   if (silent.length) alerts.push({ level: "info", title: `${silent.length} casa(s) sem ninguém com notificação ativa`, text: "O app já mostra um lembrete na tela inicial. Para reforçar, mande no grupo da família ou das clientes o passo a passo com vídeo: mordomoapp.netlify.app/conheca#notificacoes" });
