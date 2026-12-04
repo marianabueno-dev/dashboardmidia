@@ -85,6 +85,23 @@ export async function requireAdmin(fb, req) {
   try { user = await fb.auth.verifyIdToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), true); }
   catch { return { res: json({ error: "Faça login." }, 401) }; }
   const admins = env("ADMIN_EMAILS").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (!user.email_verified || !admins.includes(String(user.email || "").toLowerCase())) return { res: json({ error: "Acesso só para a administração do Mordomo." }, 403) };
+  if (!user.email_verified || !admins.includes(String(user.email || "").toLowerCase())) {
+    // Conta Google válida tentando abrir o painel: fica registrado (e-mail mascarado) para o alerta do painel.
+    await securityLog(fb, "painel: acesso negado", { email: maskEmail(user.email), path: new URL(req.url).pathname });
+    return { res: json({ error: "Acesso só para a administração do Mordomo." }, 403) };
+  }
   return { user };
+}
+
+/** "ma•••••@gmail.com" — para logs e painel, nunca o e-mail inteiro. */
+export const maskEmail = (e) => {
+  const [u, d] = String(e || "").split("@");
+  if (!d) return "—";
+  return `${u.slice(0, 2)}${"•".repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d}`;
+};
+
+/** Registro de eventos de segurança (só o servidor lê). Apagado depois de 180 dias pela manutenção. */
+export async function securityLog(fb, kind, info = {}) {
+  console.warn("segurança:", kind);
+  await fb?.db.collection("security_log").add({ at: Date.now(), kind, ...info }).catch(() => {});
 }

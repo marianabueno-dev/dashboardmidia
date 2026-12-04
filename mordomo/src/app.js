@@ -71,6 +71,8 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 /* ---------- Firebase ---------- */
 const CFG = self.FIREBASE_CONFIG || {};
 const VAPID = self.FIREBASE_VAPID_KEY || "";
+// Aviso geral para todo mundo (ex.: comunicado de incidente). Vem da variável MORDOMO_AVISO no Netlify.
+const NOTICE = typeof self.MORDOMO_NOTICE === "string" ? self.MORDOMO_NOTICE.slice(0, 600) : "";
 const CHECKOUT = typeof self.MORDOMO_CHECKOUT_URL === "string" && self.MORDOMO_CHECKOUT_URL.startsWith("https://") ? self.MORDOMO_CHECKOUT_URL : "";
 const DB_ID = typeof CFG.databaseId === "string" && CFG.databaseId ? CFG.databaseId : "(default)";
 const CONFIGURED = typeof CFG.apiKey === "string" && CFG.apiKey.length > 10 && !CFG.apiKey.startsWith("COLE");
@@ -226,14 +228,15 @@ async function doApi(action, data, okMsg) {
 
 /* ---------- telas fora do app ---------- */
 function screen(inner) {
-  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora na sua casa.</p></div><div class="card gate-card">${inner}</div><div class="gate-links"><a class="text-btn" href="/conheca">Como funciona</a><a class="text-btn" href="/privacidade.html">Privacidade</a></div></section>`;
+  return `<section class="gate"><div class="gate-hero"><div class="gate-logo">${ic("mordomo", 38)}</div><h1>Mordomo</h1><p>Agenda, compras, tarefas e avisos de todo mundo que mora na sua casa.</p></div><div class="card gate-card">${inner}</div><div class="gate-links"><a class="text-btn" href="/conheca">Como funciona</a><a class="text-btn" href="/privacidade.html">Privacidade</a><a class="text-btn" href="/termos.html">Termos</a></div></section>`;
 }
 function viewGate() {
   const p = S.phase;
-  if (p === "setup") return screen(`<h2>Quase lá</h2><p>O Mordomo ainda está sendo ligado ao Firebase. Tente de novo em alguns minutos.</p><button class="btn" onclick="location.reload()">Tentar de novo</button>`);
+  if (p === "setup") return screen(`<h2>Quase lá</h2><p>O Mordomo ainda está sendo ligado ao Firebase. Tente de novo em alguns minutos.</p><button class="btn" data-act="reload">Tentar de novo</button>`);
   if (p === "boot" || p === "checking") return screen(`<p class="center muted">Abrindo a sua casa…</p>`);
   if (p === "signedout") return screen(`<h2>Entrar</h2><p>Use a sua conta Google. Depois você cria a sua casa ou entra na casa de alguém com um código.</p>
-    <button class="btn google" data-act="login">${googleG()} Entrar com Google</button>`);
+    <button class="btn google" data-act="login">${googleG()} Entrar com Google</button>
+    <p class="small muted center">Ao entrar, você concorda com os <a href="/termos.html">Termos de uso</a> e com a <a href="/privacidade.html">Política de privacidade</a>.</p>`);
   if (p === "error") return screen(`<h2>Não deu para abrir</h2><p>${esc(S.err || "Algo deu errado.")}</p>
     <div class="actions"><button class="btn ghost" data-act="logout">Sair</button><button class="btn" data-act="retry">Tentar de novo</button></div>`);
   if (p === "onboard") {
@@ -479,9 +482,9 @@ function render() {
   let sel = null; try { if (fid && act.selectionStart != null) sel = [act.selectionStart, act.selectionEnd]; } catch {}
   const vals = {};
   main.querySelectorAll("input[id],textarea[id]").forEach((el) => { vals[el.id] = el.type === "checkbox" ? el.checked : el.value; });
-  main.innerHTML = S.phase === "app"
+  main.innerHTML = (NOTICE ? `<div class="notice-bar global-notice" role="status">${ic("info", 18)}<div>${esc(NOTICE)}</div></div>` : "") + (S.phase === "app"
     ? { inicio: viewHome, agenda: viewAgenda, lista: viewLista, tarefas: viewTarefas, avisos: viewAvisos }[S.view]()
-    : viewGate();
+    : viewGate());
   for (const [id, v] of Object.entries(vals)) { const el = document.getElementById(id); if (el && main.contains(el)) { if (el.type === "checkbox") el.checked = v; else el.value = v; } }
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch {} } }
   renderNav();
@@ -544,7 +547,9 @@ function membersSheet() {
       <div class="account-btns">
         <button class="text-btn self-start" data-act="logout">Sair da conta neste aparelho</button>
         <button class="text-btn self-start ${S.armed === "leave" ? "armed" : ""}" data-act="leave" ${busy}>${S.armed === "leave" ? (S.members.length === 1 ? "Confirmar: a casa e tudo nela serão apagados" : "Confirmar: sair da casa") : "Sair da casa"}</button>
+        <button class="text-btn self-start" data-act="export" ${busy}>Baixar uma cópia dos meus dados</button>
         <a class="text-btn self-start" href="/privacidade.html">Privacidade e dados</a>
+        <a class="text-btn self-start" href="/termos.html">Termos de uso, cancelamento e reembolso</a>
         <button class="text-btn self-start danger ${S.armed === "delacc" ? "armed" : ""}" data-act="delete-account" ${busy}>${S.armed === "delacc" ? "Confirmar: apagar minha conta" : "Apagar minha conta e meus dados"}</button>
       </div></div>
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
@@ -562,6 +567,7 @@ function planSheet() {
       ? `<a class="btn" href="${esc(CHECKOUT)}" target="_blank" rel="noopener">Assinar o plano completo</a>
          <div class="notice-bar">${ic("info", 18)}<div>Na compra, use <b>o mesmo e-mail da sua conta Google</b>${S.user?.email ? `: <b>${esc(S.user.email)}</b>` : ""}. Assim que o pagamento for aprovado, o plano é liberado na sua casa sozinho.</div></div>`
       : `<button class="btn" data-act="subscribe">Assinar o plano completo</button>`}
+    <p class="small muted">${PRICE} por mês por casa, cobrados pela Eduzz no cartão, Pix ou boleto. A assinatura renova sozinha todo mês até você cancelar, sem fidelidade nem multa. Desistiu nos primeiros 7 dias? Devolvemos o valor inteiro. Como cancelar e pedir reembolso: <a href="/termos.html#cancelamento">Termos de uso</a>.</p>
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Fechar</button></div>`;
 }
 function renderSheet() {
@@ -816,6 +822,14 @@ document.addEventListener("click", async (e) => {
     try { if (messaging) await deleteToken(messaging); } catch {}
     S.push.token = null; lsSet("casa.token", null);
     await signOut(auth).catch(() => {}); toast("Sua conta e seus dados foram apagados."); return;
+  }
+  if (a === "reload") { location.reload(); return; }
+  if (a === "export") {
+    const r = await doApi("export"); if (!r) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `mordomo-meus-dados-${ymd(new Date())}.json` });
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast("Pronto: o arquivo com os seus dados foi baixado."); return;
   }
   if (a === "members") return openSheet("members");
   if (a === "notif") return openSheet("notif");

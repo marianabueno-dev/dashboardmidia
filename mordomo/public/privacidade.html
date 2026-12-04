@@ -9,65 +9,116 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Manrope:wght@400;600;700&display=swap">
-<style>
-:root{--bg:#FBF9FF;--surface:#FFFFFF;--line:#ECE5F8;--fg:#1D1530;--muted:#6F6688;--lilac:#8C6BE6;--lilac-deep:#6A4BCC;--lilac-tint:#F4EEFF;
-  --font-display:'Outfit',ui-sans-serif,system-ui,sans-serif;--font-body:'Manrope',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}
-@media (prefers-color-scheme: dark){:root{--bg:#110D18;--surface:#1B1627;--line:#302743;--fg:#F3EFFB;--muted:#AFA5C6;--lilac:#A88AF5;--lilac-deep:#C4ADFB;--lilac-tint:#241C38;color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.6}
-main{max-width:680px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
-a{color:var(--lilac-deep)}
-.back{display:inline-flex;align-items:center;gap:6px;font-weight:700;text-decoration:none;margin-bottom:18px}
-h1,h2{font-family:var(--font-display);letter-spacing:-.01em;line-height:1.2;text-wrap:balance}
-h1{font-size:32px;margin:0 0 6px}
-h2{font-size:20px;margin:28px 0 8px}
-.lead{color:var(--muted);margin:0 0 8px}
-.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:18px}
-.box.tint{background:var(--lilac-tint);border-color:transparent}
-ul{padding-left:20px;margin:8px 0}
-li{margin:4px 0}
-small{color:var(--muted)}
-</style>
+<link rel="stylesheet" href="/legal.css">
 </head>
 <body>
 <main>
   <a class="back" href="/">← Voltar para o Mordomo</a>
-  <h1>Privacidade</h1>
-  <p class="lead">Como o Mordomo usa os dados da sua casa, em linguagem simples.</p>
+  <h1>Política de privacidade</h1>
+  <p class="lead">Como o Mordomo usa e protege os dados da sua casa, em linguagem simples, de acordo com a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
 
   <div class="box tint">
-    <b>Resumo:</b> usamos só o necessário para o app funcionar. Os dados da sua casa só são vistos por quem mora nela. Não vendemos nem compartilhamos seus dados para publicidade. Você pode apagar sua conta a qualquer momento, pelo próprio app.
+    <b>Resumo:</b> usamos só o necessário para o app funcionar. O que a sua casa escreve só é visto por quem mora nela. Não vendemos dados, não mostramos anúncios e não usamos inteligência artificial nos seus dados. No app, você pode baixar uma cópia dos seus dados e apagar a sua conta quando quiser.
   </div>
 
-  <h2>Que dados guardamos</h2>
+  <nav class="toc" aria-label="Nesta página">
+    <a href="#responsavel">Responsável</a><a href="#dados">Dados</a><a href="#finalidades">Finalidades</a><a href="#operadores">Quem ajuda</a><a href="#cookies">Cookies</a><a href="#prazos">Prazos</a><a href="#seguranca">Segurança</a><a href="#direitos">Seus direitos</a>
+  </nav>
+
+  <h2 id="responsavel">1. Quem cuida dos seus dados</h2>
+  <p>O responsável pelos dados (o "controlador", na LGPD) é quem oferece o Mordomo, identificado em <a href="/termos.html#fornecedor">Quem somos</a>. Use o mesmo contato para qualquer pedido sobre os seus dados.</p>
+
+  <h2 id="dados">2. Que dados guardamos</h2>
   <ul>
-    <li><b>Da sua conta Google:</b> um identificador da conta e o seu e-mail, usados só para você entrar. Não temos acesso à sua senha.</li>
-    <li><b>O que você escreve no app:</b> o nome da casa, o seu nome ou apelido, compromissos da agenda, itens da lista de compras, tarefas e avisos do mural.</li>
-    <li><b>Para as notificações:</b> um código do seu aparelho, gerado pelo navegador, e as suas preferências de notificação.</li>
+    <li><b>Da sua conta Google:</b> um identificador, o e-mail, o nome da conta e as datas de criação e do último login. Não temos acesso à sua senha.</li>
+    <li><b>O que vocês escrevem no app:</b> o nome da casa, como te chamam em casa, compromissos da agenda, itens da lista de compras, tarefas e avisos do mural, com quem criou e quando.</li>
+    <li><b>Notificações:</b> um código de cada aparelho onde você ativou as notificações, gerado pelo navegador, e as suas preferências.</li>
+    <li><b>Assinatura:</b> o e-mail usado na compra, se a assinatura está ativa, o histórico de ativações e cancelamentos, o número da fatura, a data e o valor pago, enviados pela Eduzz. Não recebemos dados de cartão.</li>
+    <li><b>Registros de acesso:</b> o endereço IP e a data e hora em que você abriu o app, uma vez por dia.</li>
+    <li><b>Uso:</b> a data em que você abriu o app pela última vez e a lista diária de contas que abriram o app, para os números gerais de uso.</li>
+    <li><b>Página de apresentação:</b> só contadores anônimos (quantas visitas e cliques por dia), sem identificar ninguém.</li>
   </ul>
 
-  <h2>Para que usamos</h2>
+  <h2 id="finalidades">3. Para que usamos, e com que base legal</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Para quê</th><th>Dados</th><th>Base legal (LGPD, art. 7º)</th></tr></thead>
+    <tbody>
+      <tr><td>Entrar no app e mostrar a casa a quem mora nela</td><td>Conta Google, casa, o que vocês escrevem</td><td>Execução do contrato (inciso V)</td></tr>
+      <tr><td>Mandar as notificações que você ativou</td><td>Código do aparelho e preferências</td><td>Consentimento (inciso I), dado ao ativar o sininho. Você pode desligar quando quiser</td></tr>
+      <tr><td>Liberar o plano completo e cuidar da assinatura</td><td>E-mail da compra, status e histórico</td><td>Execução do contrato (inciso V)</td></tr>
+      <tr><td>Guardar o registro dos pagamentos</td><td>Fatura, data, valor e e-mail</td><td>Obrigação legal (inciso II) e defesa em processos (inciso VI)</td></tr>
+      <tr><td>Guardar os registros de acesso por 6 meses</td><td>IP e data/hora</td><td>Obrigação legal (inciso II): Marco Civil da Internet, art. 15</td></tr>
+      <tr><td>Proteger o app contra abuso e acessos indevidos</td><td>Registros de acesso e de segurança</td><td>Legítimo interesse (inciso IX)</td></tr>
+      <tr><td>Números gerais para melhorar o Mordomo</td><td>Datas de uso e contadores anônimos</td><td>Legítimo interesse (inciso IX). Os números não incluem o que vocês escrevem</td></tr>
+    </tbody>
+  </table></div>
+  <p>Não usamos os seus dados para publicidade, não vendemos e não compartilhamos com ninguém além dos serviços listados abaixo. O Mordomo <b>não usa inteligência artificial</b> nos seus dados e não toma decisões automatizadas sobre você.</p>
+
+  <h2>4. Quem vê o que a casa escreve</h2>
+  <p>Só as pessoas que entraram na sua casa com o código dela. Cada casa fica separada no banco de dados, e as regras de segurança impedem que uma casa veja os dados de outra. A administração do Mordomo vê apenas números gerais (por exemplo, quantas casas existem), sem nomes de casas nem o conteúdo delas, e acessa dados individuais só para resolver um pedido seu ou uma obrigação legal.</p>
+
+  <h2 id="operadores">5. Quem nos ajuda a operar (operadores)</h2>
   <ul>
-    <li>Mostrar a agenda, a lista, as tarefas e o mural para os moradores da sua casa.</li>
-    <li>Enviar as notificações que você ativou (por exemplo, "fulano comprou leite").</li>
-    <li>Saber em qual casa você está e qual é o plano dela.</li>
-    <li>Contar números gerais de uso para melhorar o Mordomo, como quantas casas existem, quantas pessoas abriram o app na semana e quantas visitas a página teve. Esses números não incluem o que você escreve no app.</li>
+    <li><b>Google Firebase</b> (Google LLC): login, banco de dados e envio das notificações.</li>
+    <li><b>Netlify</b> (Netlify, Inc.): hospedagem do site, funções do servidor e cópias de segurança.</li>
+    <li><b>Eduzz</b> (Eduzz Tecnologia Ltda.): pagamento e cobrança da assinatura. A Eduzz tem a própria política de privacidade para os dados que você informa na compra.</li>
   </ul>
+  <p>O Google e o Netlify podem processar dados fora do Brasil, em especial nos Estados Unidos. Essa transferência é feita com as garantias contratuais de proteção de dados desses serviços (LGPD, art. 33), que se comprometem a tratar os dados só para prestar o serviço contratado.</p>
 
-  <h2>Quem vê</h2>
-  <p>Só as pessoas que entraram na sua casa com o código dela. Cada casa fica separada no banco de dados, e as regras de segurança impedem que uma casa veja os dados de outra.</p>
+  <h2 id="cookies">6. Cookies e armazenamento no aparelho</h2>
+  <p>O Mordomo <b>não usa cookies de publicidade nem de rastreamento</b>. O app guarda no seu navegador só o necessário para funcionar: o seu login (feito pelo Firebase), uma cópia da casa para abrir mais rápido e funcionar sem internet, e preferências como "não mostrar este lembrete de novo". A página de apresentação conta visitas sem cookies e sem identificar ninguém. As fontes do texto vêm do Google Fonts, que recebe o endereço IP do aparelho ao carregar a página. Para apagar tudo do aparelho, saia da conta e limpe os dados do site no navegador.</p>
 
-  <h2>Onde ficam</h2>
-  <p>Os dados ficam no <b>Google Firebase</b> (login, banco de dados e envio de notificações). O site e as funções do servidor rodam no <b>Netlify</b>. Esses serviços podem processar dados fora do Brasil, seguindo as próprias políticas de segurança.</p>
+  <h2 id="prazos">7. Por quanto tempo guardamos</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Dado</th><th>Prazo</th></tr></thead>
+    <tbody>
+      <tr><td>Conta e participação na casa</td><td>Enquanto você usar. Contas sem casa e sem acesso há 24 meses são apagadas automaticamente</td></tr>
+      <tr><td>O que a casa escreve</td><td>Até alguém apagar, ou até a casa acabar</td></tr>
+      <tr><td>Aparelhos para notificação</td><td>Até você desligar, sair da casa ou apagar a conta</td></tr>
+      <tr><td>Registros de acesso (IP e data)</td><td>6 meses</td></tr>
+      <tr><td>Lista diária de quem abriu o app</td><td>100 dias. Depois fica só o total do dia, sem identificar ninguém</td></tr>
+      <tr><td>Registros de segurança</td><td>180 dias</td></tr>
+      <tr><td>Registros de envio da Eduzz</td><td>90 dias</td></tr>
+      <tr><td>Pagamentos e histórico da assinatura</td><td>5 anos depois do último pagamento, por obrigação fiscal</td></tr>
+      <tr><td>Cópias de segurança (backup)</td><td>Uma por semana, guardadas por até 8 semanas. O que você apaga some também das cópias nesse prazo</td></tr>
+    </tbody>
+  </table></div>
 
-  <h2>Por quanto tempo</h2>
-  <p>Enquanto a sua conta existir. Quando você sai de uma casa, seu nome sai da lista de moradores. O que você escreveu na agenda, na lista, nas tarefas e no mural fica com a casa, porque é de todos os moradores. Quando a última pessoa sai, a casa e tudo dentro dela são apagados.</p>
+  <h2 id="seguranca">8. Como protegemos</h2>
+  <ul>
+    <li>Conexão sempre criptografada (HTTPS), e dados criptografados nos servidores do Google e do Netlify.</li>
+    <li>Login só pelo Google, sem senha guardada no Mordomo.</li>
+    <li>Cada casa isolada no banco, com regras que só deixam os moradores dela ler e escrever.</li>
+    <li>Ações sensíveis (entrar com código, sair, trocar o código, cobrança) feitas só pelo servidor, com limite de tentativas.</li>
+    <li>Painel de gestão restrito a contas autorizadas, sem acesso ao conteúdo das casas, e com registro de tentativas de acesso.</li>
+    <li>Cópias de segurança semanais, revisão das dependências e testes de segurança antes das mudanças.</li>
+  </ul>
+  <p>Se acontecer um incidente de segurança que possa trazer risco ou dano relevante a você, avisamos você e a Autoridade Nacional de Proteção de Dados (ANPD) em até 3 dias úteis, dizendo o que aconteceu, quais dados foram afetados e o que estamos fazendo.</p>
 
-  <h2>Como apagar seus dados</h2>
-  <p>No app, toque na sua foto (no canto de cima) e depois em <b>Apagar minha conta e meus dados</b>. Isso tira você da casa, apaga seus aparelhos e preferências de notificação e apaga o seu login no Mordomo. Se você for a última pessoa da casa, a casa inteira também é apagada.</p>
+  <h2 id="direitos">9. Seus direitos e como usar</h2>
+  <p>Pela LGPD (art. 18), você pode pedir, a qualquer momento:</p>
+  <ul>
+    <li>confirmação de que tratamos dados seus e <b>acesso</b> a eles;</li>
+    <li><b>correção</b> de dados incompletos ou errados;</li>
+    <li><b>anonimização, bloqueio ou eliminação</b> de dados desnecessários ou tratados em desacordo com a lei;</li>
+    <li><b>portabilidade</b> dos seus dados;</li>
+    <li><b>eliminação</b> dos dados tratados com o seu consentimento, e informação sobre o que acontece se você não der o consentimento;</li>
+    <li>informação sobre com quem compartilhamos os dados;</li>
+    <li><b>revogação do consentimento</b> e <b>oposição</b> a tratamentos feitos por legítimo interesse.</li>
+  </ul>
+  <p><b>Direto no app</b> (toque na sua foto, no canto de cima):</p>
+  <ul>
+    <li><b>Baixar uma cópia dos meus dados:</b> gera um arquivo com tudo o que guardamos sobre você.</li>
+    <li><b>Apagar minha conta e meus dados:</b> tira você da casa, apaga seus aparelhos, preferências, a sua conta e o seu nome das contagens de uso. Se você for a última pessoa da casa, a casa inteira também é apagada. O que você escreveu numa casa que continua existindo fica com os outros moradores, porque é da casa; peça para alguém da casa apagar, ou fale com a gente.</li>
+    <li>Corrigir como te chamam em casa ou o nome da casa, e desligar as notificações, a qualquer momento.</li>
+  </ul>
+  <p>Para os outros pedidos, fale com a gente pelo contato em <a href="/termos.html#fornecedor">Quem somos</a>. Respondemos em até 15 dias. Alguns dados precisam ser mantidos mesmo depois de um pedido de exclusão, quando a lei exige (registros de acesso e de pagamento, pelos prazos acima). Você também pode reclamar à <b>ANPD</b> pelo site <a href="https://www.gov.br/anpd" rel="noopener">gov.br/anpd</a>.</p>
 
-  <h2>Seus direitos</h2>
-  <p>Pela Lei Geral de Proteção de Dados (LGPD), você pode pedir para saber quais dados temos sobre você, corrigir e apagar esses dados. O que você vê no app é tudo o que guardamos sobre você, e você pode sair da casa ou apagar a conta a qualquer momento.</p>
+  <h2>10. Crianças e adolescentes</h2>
+  <p>O login exige uma conta Google. Crianças e adolescentes podem usar o Mordomo da casa com o consentimento e o acompanhamento de um responsável, que pode pedir a eliminação dos dados a qualquer momento.</p>
+
+  <h2>11. Mudanças nesta política</h2>
+  <p>Se esta política mudar de forma importante, avisamos no app antes de a mudança valer.</p>
 
   <p><small>Última atualização: dezembro de 2026.</small></p>
 </main>

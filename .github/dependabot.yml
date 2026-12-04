@@ -1,0 +1,15 @@
+# Avisa (com pull request) quando sair correção de segurança ou versão nova das dependências do Mordomo.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /mordomo
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      firebase:
+        patterns: ["firebase", "firebase-admin", "@firebase/*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

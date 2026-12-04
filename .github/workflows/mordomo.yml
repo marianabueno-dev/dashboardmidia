@@ -1,0 +1,35 @@
+# Mordomo: auditoria de dependências, build e testes de segurança a cada mudança.
+name: Mordomo
+on:
+  push:
+    paths: ["mordomo/**", ".github/workflows/mordomo.yml"]
+  pull_request:
+    paths: ["mordomo/**", ".github/workflows/mordomo.yml"]
+  schedule:
+    - cron: "17 11 * * 1" # toda segunda: pega vulnerabilidades novas mesmo sem mudança no código
+permissions:
+  contents: read
+jobs:
+  seguranca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mordomo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mordomo/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Auditoria de dependências
+        run: npm run audit
+      - run: npm run build
+      - name: Testes de segurança (emuladores do Firebase)
+        run: npm test

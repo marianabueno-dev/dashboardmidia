@@ -10,8 +10,10 @@
  *   admin         → (admin) dá ou tira o papel de admin  {memberId}
  *   regen-code    → (admin) troca o código da casa
  *   rename        → (admin) muda o nome da casa  {houseName}
+ *   export        → baixa os dados da pessoa (direito de acesso e portabilidade, LGPD art. 18)
  *   delete-account→ sai da casa e apaga a conta
  */
+import { randomInt } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 const dayKey = (ts = Date.now()) => new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 import { firebase, json } from "../../server/admin.mjs";
@@ -29,7 +31,7 @@ const normCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 function newCode() {
   let c = "";
-  for (let i = 0; i < 6; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  for (let i = 0; i < 6; i++) c += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return c;
 }
 async function reserveCode(db, casaId) {
@@ -138,6 +140,61 @@ async function claimPending(db, uid, email) {
   return ref.id;
 }
 
+/** Tira o uid das contagens diárias de pessoas ativas (os números do painel continuam, sem a pessoa). */
+async function forgetUsage(db, uid) {
+  const snap = await db.collection("metrics").where("activeUids", "array-contains", uid).get().catch(() => null);
+  if (!snap) return;
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = db.batch();
+    snap.docs.slice(i, i + 400).forEach((d) => batch.update(d.ref, { activeUids: FieldValue.arrayRemove(uid) }));
+    await batch.commit().catch(() => {});
+  }
+}
+
+/** Tudo o que o Mordomo guarda sobre a pessoa, num JSON legível (LGPD art. 18, II e V). */
+async function exportData(fb, uid, email, house) {
+  const { db, auth } = fb;
+  const iso = (ts) => (typeof ts === "number" && ts > 0 ? new Date(ts).toISOString() : null);
+  const rec = await auth.getUser(uid).catch(() => null);
+  const userDoc = (await db.collection("users").doc(uid).get()).data() || {};
+  const out = {
+    geradoEm: new Date().toISOString(),
+    sobre: "Dados do Mordomo (mordomoapp.netlify.app) ligados à sua conta. Detalhes em /privacidade.html.",
+    conta: {
+      id: uid, email: rec?.email || email || null, nomeNoGoogle: rec?.displayName || null,
+      criadaEm: rec?.metadata?.creationTime || null, ultimoLogin: rec?.metadata?.lastSignInTime || null,
+      ultimaVezNoApp: iso(userDoc.lastSeenAt), entrouNaCasaEm: iso(userDoc.joinedAt),
+    },
+    casa: null, escritoPorVoce: {}, notificacoes: null, assinatura: null, pagamentos: [],
+  };
+  if (house) {
+    const c = house.data, me = (c.members || []).find((m) => m.uid === uid) || {};
+    out.casa = { nome: c.name, comoTeChamam: me.name || null, administradora: (c.admins || []).includes(uid), moradores: (c.memberUids || []).length, plano: c.plan, criadaEm: iso(c.createdAt) };
+    const pick = {
+      events: (d) => ({ titulo: d.title, data: d.date, ate: d.endDate || null, hora: d.time || null, local: d.place || null }),
+      shopping: (d) => ({ item: d.name, quantidade: d.qty || null, comprado: !!d.done }),
+      chores: (d) => ({ tarefa: d.title, frequencia: d.freq || null, feita: !!d.done }),
+      notices: (d) => ({ aviso: d.text, fixado: !!d.pinned }),
+    };
+    const names = { events: "agenda", shopping: "listaDeCompras", chores: "tarefas", notices: "mural" };
+    for (const col of Object.keys(pick)) {
+      const snap = await house.ref.collection(col).where("uid", "==", uid).get();
+      out.escritoPorVoce[names[col]] = snap.docs.map((d) => ({ ...pick[col](d.data()), criadoEm: iso(d.data().createdAt) }));
+    }
+    const tok = (await house.ref.collection("tokens").doc(uid).get()).data();
+    if (tok) out.notificacoes = { aparelhosComNotificacao: (tok.tokens || []).length, preferencias: tok.prefs || {} };
+  }
+  if (email) {
+    const sub = (await db.collection("subscriptions").doc(email).get()).data();
+    if (sub) out.assinatura = { ativa: !!sub.active, atualizadaEm: iso(sub.updatedAt), historico: (sub.history || []).map((h) => ({ ativa: !!h.active, em: iso(h.at), origem: h.source || null })) };
+    const pays = await db.collection("payments").where("email", "==", email).get();
+    out.pagamentos = pays.docs.map((d) => ({ em: iso(d.data().at), valor: d.data().value }));
+  }
+  const acc = await db.collection("access_log").where("uid", "==", uid).get();
+  out.registrosDeAcesso = acc.docs.map((d) => ({ dia: d.data().day, ips: d.data().ips || [] })).sort((a, b) => (a.dia < b.dia ? 1 : -1));
+  return out;
+}
+
 async function currentHouse(db, uid) {
   const u = await db.collection("users").doc(uid).get();
   const casaId = u.exists ? u.data().casaId : null;
@@ -173,6 +230,9 @@ export default async (req) => {
         const seen = Date.now();
         await db.collection("users").doc(uid).set({ lastSeenAt: seen }, { merge: true }).catch(() => {});
         await db.collection("metrics").doc(`d-${dayKey(seen)}`).set({ activeUids: FieldValue.arrayUnion(uid), day: dayKey(seen) }, { merge: true }).catch(() => {});
+        // Registro de acesso exigido pelo Marco Civil da Internet (art. 15): IP e data/hora, guardados 6 meses.
+        const ip = req.headers.get("x-nf-client-connection-ip") || "";
+        await db.collection("access_log").doc(`${uid}_${dayKey(seen)}`).set({ uid, day: dayKey(seen), at: seen, ips: FieldValue.arrayUnion(ip.slice(0, 45)) }, { merge: true }).catch(() => {});
         if (house) {
           await house.ref.update({ lastActiveAt: seen }).catch(() => {});
           return json({ casaId: house.id });
@@ -273,9 +333,14 @@ export default async (req) => {
         return json({ ok: true });
       }
 
+      case "export": {
+        return json(await exportData(fb, uid, email, house));
+      }
+
       case "delete-account": {
         if (house) await removeFromHouse(db, house.id, uid);
         await db.collection("users").doc(uid).delete().catch(() => {});
+        await forgetUsage(db, uid);
         await auth.deleteUser(uid).catch(() => {});
         return json({ ok: true });
       }

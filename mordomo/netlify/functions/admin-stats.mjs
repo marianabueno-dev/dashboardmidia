@@ -44,13 +44,14 @@ export default async (req) => {
     page = r.pageToken;
   } while (page);
 
-  const [usersSnap, casasSnap, tokensSnap, subsSnap, paySnap, logSnap] = await Promise.all([
+  const [usersSnap, casasSnap, tokensSnap, subsSnap, paySnap, logSnap, secSnap] = await Promise.all([
     db.collection("users").get(),
     db.collection("casas").get(),
     db.collectionGroup("tokens").get(),
     db.collection("subscriptions").get(),
     db.collection("payments").get(),
     db.collection("eduzz_log").where("at", ">=", now - 7 * DAY).get(),
+    db.collection("security_log").where("at", ">=", now - 7 * DAY).get(),
   ]);
   const users = new Map(usersSnap.docs.map((d) => [d.id, d.data()]));
 
@@ -132,6 +133,10 @@ export default async (req) => {
   const badSig = logSnap.docs.filter((d) => { const v = d.data(); return v.source === "webhook" && v.reason === "assinatura inválida"; }).length;
   if (badSig) alerts.push({ level: "warn", title: `${badSig} evento(s) do webhook da Eduzz com assinatura inválida na semana`, text: "Foram ignorados. Confira se a EDUZZ_WEBHOOK_SECRET no Netlify é a mesma chave secreta mostrada na configuração do webhook na Eduzz e publique de novo." });
   if (!env("EDUZZ_WEBHOOK_SECRET")) alerts.push({ level: "todo", title: "Webhook de reforço da Eduzz (opcional)", text: "A entrega customizada já libera e bloqueia o plano. O webhook é uma segunda garantia para cancelamentos.", badge: "Falta ligar" });
+  const denied = secSnap.docs.filter((d) => d.data().kind === "painel: acesso negado");
+  if (denied.length) alerts.push({ level: "warn", title: `${denied.length} tentativa(s) de abrir o painel sem permissão na semana`, text: `Contas: ${[...new Set(denied.map((d) => d.data().email))].join(", ")}. O acesso foi negado. Se não reconhece, confira quem tem o link e mantenha a verificação em duas etapas ligada no Google e no Netlify.` });
+  const backups = secSnap.docs.filter((d) => d.data().kind === "backup: falhou");
+  if (backups.length) alerts.push({ level: "warn", title: "O backup semanal falhou", text: "Veja o log da função backup no Netlify." });
   const silent = [...houses.values()].filter((h) => h.people && !h.notif);
   if (silent.length) alerts.push({ level: "info", title: `${silent.length} casa(s) sem ninguém com notificação ativa`, text: "O app já mostra um lembrete na tela inicial. Para reforçar, mande no grupo da família ou das clientes o passo a passo com vídeo: mordomoapp.netlify.app/conheca#notificacoes" });
 

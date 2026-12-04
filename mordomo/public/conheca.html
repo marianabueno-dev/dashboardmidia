@@ -386,7 +386,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
             <li><svg width="16" height="16"><use href="#tick"/></svg>Até 5 pessoas, um preço só</li>
           </ul>
           <a class="btn primary" href="https://chk.eduzz.com/Z0B1YZ1J9A" target="_blank" rel="noopener">Assinar o plano completo</a>
-          <p class="note">Pagamento seguro pela Eduzz.</p>
+          <p class="note">Cobrança mensal pela Eduzz (cartão, Pix ou boleto), renovada todo mês até você cancelar. Sem fidelidade e sem multa. O teste de 7 dias não pede cartão.</p>
         </div>
       </div>
     </div>
@@ -421,7 +421,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
         <details><summary>Quantas pessoas podem usar?</summary><p>Até 5 pessoas por casa, no plano grátis e no completo. A assinatura é uma só para a casa toda.</p></details>
         <details><summary>O que acontece depois dos 7 dias de teste?</summary><p>Se a casa não assinar, ela volta para o plano grátis: a agenda continua funcionando normalmente, e a lista de compras, as tarefas e o mural ficam bloqueados até a assinatura.</p></details>
         <details><summary>Comprei, mas o plano não liberou. E agora?</summary><p>Confira se a compra foi feita com o mesmo e-mail da conta Google que você usa no Mordomo. A liberação acontece assim que a Eduzz confirma o pagamento, normalmente em poucos minutos.</p></details>
-        <details><summary>Posso cancelar quando quiser?</summary><p>Sim. A assinatura é feita e cancelada pela Eduzz. Depois de cancelada, a casa volta para o plano grátis e a agenda continua funcionando.</p></details>
+        <details><summary>Posso cancelar quando quiser?</summary><p>Sim, sem multa. A assinatura é feita e cancelada pela Eduzz. Depois de cancelada, não há novas cobranças e a casa volta para o plano grátis, com a agenda funcionando. O passo a passo está nos <a href="/termos.html#cancelamento">Termos de uso</a>.</p></details>
+        <details><summary>E se eu me arrepender?</summary><p>Nos primeiros 7 dias depois do pagamento, você pode desistir e receber o valor inteiro de volta, sem precisar explicar o motivo. Veja como em <a href="/termos.html#reembolso">Reembolso</a>.</p></details>
         <details><summary>Outras casas conseguem ver os meus dados?</summary><p>Não. Cada casa fica separada, e só quem entrou com o código da sua casa vê o que está nela. Você pode sair da casa ou apagar sua conta e seus dados quando quiser. Veja a <a href="/privacidade.html">página de privacidade</a>.</p></details>
       </div>
     </div>
@@ -441,27 +442,9 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
 <footer>
   <div class="wrap">
     <span>© 2026 Mordomo</span>
-    <span><a href="/privacidade.html">Privacidade</a> · <a href="/">Abrir o app</a></span>
+    <span><a href="/termos.html">Termos de uso</a> · <a href="/privacidade.html">Privacidade</a> · <a href="/termos.html#cancelamento">Cancelamento e reembolso</a> · <a href="/">Abrir o app</a></span>
   </div>
 </footer>
-<script>
-/* Contador anônimo de visitas e cliques (sem cookies nem dados pessoais). */
-(function () {
-  function t(e) {
-    try {
-      var b = JSON.stringify({ e: e });
-      if (navigator.sendBeacon) navigator.sendBeacon('/api/track', new Blob([b], { type: 'application/json' }));
-      else fetch('/api/track', { method: 'POST', body: b, keepalive: true });
-    } catch (_) {}
-  }
-  t('lp_view');
-  document.addEventListener('click', function (ev) {
-    var a = ev.target.closest('a'); if (!a) return;
-    var h = a.getAttribute('href') || '';
-    if (h === '/') t('lp_cta_start');
-    else if (h.indexOf('chk.eduzz.com') > -1) t('lp_cta_subscribe');
-  });
-})();
-</script>
+<script src="/lp/track.js" defer></script>
 </body>
 </html>

@@ -99,9 +99,16 @@ mordomo/
 │   ├── config.mjs             # GET /firebase-config.js: configuração Web do Firebase
 │   ├── setup.mjs              # GET /api/setup: confere e arruma o Firebase (só administração)
 │   ├── admin-stats.mjs        # GET /api/admin-stats: números do painel /admin (só ADMIN_EMAILS)
-│   └── track.mjs              # POST /api/track: contador anônimo de visitas e cliques
+│   ├── track.mjs              # POST /api/track: contador anônimo de visitas e cliques
+│   ├── csp-report.mjs         # POST /api/csp-report: avisos da política de segurança (CSP)
+│   ├── manutencao.mjs         # agendada, diária: apaga o que venceu (prazos da política de privacidade)
+│   └── backup.mjs             # agendada, semanal: cópia do banco no Netlify Blobs (8 últimas)
 ├── server/admin.mjs           # Firebase Admin a partir da variável FIREBASE_SERVICE_ACCOUNT
 ├── firestore.rules            # quem pode ler e escrever o quê
+├── tests/                     # testes de segurança (npm test, com os emuladores do Firebase)
+├── scripts/restore-backup.mjs # restaura um backup
+├── SECURITY.md                # acessos, segredos, plano de incidentes, backups, vulnerabilidades
+└── docs/conformidade.md       # checklist dos 40 itens de segurança e conformidade
 └── netlify.toml
 ```
 
@@ -109,4 +116,6 @@ mordomo/
 - **Dados:** `users/{uid}` (em que casa a pessoa está), `codes/{código}` e `casas/{id}`, com as subcoleções `events`, `shopping`, `chores`, `notices`, `tokens` (aparelhos) e `notified`.
 - **Fluxo de uma notificação:** o app salva no Firestore e chama `/api/notify` com o login da pessoa e a casa. A função confere que ela é moradora e que o plano permite. Depois lê o registro salvo, evita repetição e envia para os aparelhos dos outros moradores.
 - **Variáveis opcionais no Netlify:** `FIREBASE_WEB_CONFIG` (JSON do `firebaseConfig`, substitui o de `server/web-config.mjs`) e `FIREBASE_VAPID_KEY` (chave push própria; sem ela, o Firebase usa a chave padrão).
+- **Testes de segurança:** `npm test` sobe os emuladores e roda `tests/security.test.mjs` (precisa de Java). Rodam também no GitHub a cada mudança.
+- **Aviso para todo mundo** (ex.: incidente): variável `MORDOMO_AVISO` no Netlify e publicar de novo.
 - **Testes locais com emuladores:** `firebase emulators:start --project demo-casa --only auth,firestore,hosting`. Crie um `public/firebase-config.js` de teste (`projectId: "demo-casa"`) e abra `http://127.0.0.1:5000/?emu`. No console do navegador, `__emuLogin("alguem@teste.com")` entra com uma conta falsa.
