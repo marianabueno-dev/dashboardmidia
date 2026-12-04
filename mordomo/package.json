@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12",
-    "firebase-admin": "^14.5.1"
+    "firebase-admin": "12.7.0"
   },
   "engines": {
     "node": ">=22"
