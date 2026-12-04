@@ -13,7 +13,7 @@ Revisado em dezembro de 2026. Legenda: ✅ já estava ok · 🔧 feito nesta rev
 | 7 | XSS / CSRF | ✅ 🔧 | Todo texto escapado antes de ir para a tela; APIs usam token no cabeçalho, não cookie (sem CSRF). 🔧 CSP em modo relatório, scripts inline removidos, COOP |
 | 8 | Rate limiting | ✅ | Limite por IP em todas as funções (20 a 120 por minuto) |
 | 9 | Proteção de APIs | ✅ 🔧 | Login obrigatório, validação de entrada, assinatura HMAC no webhook, chave de origem na entrega Eduzz. 🔧 Webhook não age em e-mails desconhecidos |
-| 10 | Auditoria de dependências | 🔧 | 13 vulnerabilidades corrigidas (firebase-admin 12→14, grpc-js corrigido). `npm audit` no CI, Dependabot semanal |
+| 10 | Auditoria de dependências | 🔧 | 13 vulnerabilidades corrigidas, 0 restantes: `@grpc/grpc-js` e `uuid` fixados em versões corrigidas; `firebase-admin` fica na 12.7.0, porque a 14 não roda no Netlify. `npm audit` no CI, Dependabot semanal e checagem no build de que as funções carregam no runtime do Netlify |
 | 11 | Política de privacidade | 🔧 | `/privacidade.html` reescrita: responsável, dados, finalidades, operadores, cookies, prazos, segurança, direitos, ANPD |
 | 12 | Bases legais | 🔧 | Tabela finalidade × dados × base legal (LGPD art. 7º) na política |
 | 13 | Minimização de dados | ✅ 🔧 | Só o necessário; painel sem nomes nem conteúdo; e-mails mascarados. 🔧 Lista de pessoas ativas vira total após 100 dias |

@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # A 13+ não carrega no runtime do Netlify (jose só ESM). O build tem uma checagem que barra isso.
+      - dependency-name: firebase-admin
+        versions: [">=13"]
     groups:
       firebase:
         patterns: ["firebase", "firebase-admin", "@firebase/*"]
