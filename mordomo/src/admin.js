@@ -290,8 +290,12 @@ function secIntegrations() {
     ${row(C.webhook, "Eduzz · webhook de reforço", "Opcional. Confirma cancelamentos e pagamentos recorrentes. Chave EDUZZ_WEBHOOK_SECRET.")}
     ${row(true, "Firebase", "Login, banco de dados e notificações.")}
     ${row(true, "Netlify", "Site, funções e este painel.")}
-  </ul>`);
+  </ul>`) + panel("Firebase · conferir e publicar", `<p class="muted">Confere a chave, o login com Google e o domínio, e publica as regras de segurança do banco que estão no código. Use depois de cada atualização que mexe nas regras.</p>
+    <button class="btn" data-act="setup" ${S.setupBusy ? "disabled" : ""}>${S.setupBusy ? "Conferindo…" : "Conferir e publicar"}</button>
+    ${S.setup ? `<ul class="alerts">${Object.entries(S.setup.steps || {}).map(([k, v]) => `<li class="${v.ok ? "al-ok" : "al-todo"}"><div><b>${esc(SETUP_NAMES[k] || k)}</b><p>${esc(v.detail || "")}</p></div><span class="badge ${v.ok ? "ok" : ""}">${v.ok ? "Ok" : "Ver"}</span></li>`).join("")}</ul>
+      <p class="${S.setup.tudoPronto ? "" : "muted"}"><b>${S.setup.tudoPronto ? "Tudo pronto." : esc(S.setup.error || "Algum passo precisa de atenção.")}</b></p>` : ""}`);
 }
+const SETUP_NAMES = { chave: "Chave do servidor", appWeb: "App da Web", banco: "Banco de dados", regras: "Regras de segurança", loginGoogle: "Login com Google", dominio: "Domínio autorizado", eduzzChaveDeOrigem: "Eduzz · chave de origem", eduzzCheckout: "Eduzz · checkout" };
 
 /* ---------- CSV ---------- */
 function csv() {
@@ -378,6 +382,15 @@ document.addEventListener("click", async (e) => {
   else if (a === "close-menu") { S.drawer = false; render(); }
   else if (a === "period") { S.period = t.dataset.v; lsSet("adm.period", S.period); render(); }
   else if (a === "reload") load();
+  else if (a === "setup") {
+    S.setupBusy = true; render();
+    try {
+      const r = await fetch("/api/setup", { headers: { authorization: `Bearer ${await auth.currentUser.getIdToken()}` } });
+      S.setup = await r.json().catch(() => ({}));
+      if (!r.ok) S.setup = { steps: {}, error: S.setup.error || "Não deu para conferir." };
+    } catch { S.setup = { steps: {}, error: "Não deu para conferir. Confira a internet." }; }
+    S.setupBusy = false; render();
+  }
   else if (a === "csv") csv();
   else if (a === "theme") { const n = document.documentElement.dataset.theme === "light" ? "dark" : "light"; document.documentElement.dataset.theme = n; lsSet("adm.theme", n); render(); }
   else if (a === "logout") { await signOut(auth); }
