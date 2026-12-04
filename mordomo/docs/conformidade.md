@@ -29,7 +29,7 @@ Revisado em dezembro de 2026. Legenda: ✅ já estava ok · 🔧 feito nesta rev
 | 23 | Cobranças transparentes | 🔧 | Cobrança mensal recorrente pela Eduzz, nome na fatura, teste sem cartão: no app, na landing e nos termos |
 | 24 | Cancelamento de assinaturas | 🔧 | Como cancelar (Eduzz ou pedindo para nós), sem multa, efeito na casa: termos §5, FAQ e app |
 | 25 | Política de reembolso | 🔧 | Arrependimento de 7 dias com devolução integral (CDC art. 49), cobrança indevida, prazo do estorno: termos §6 |
-| 26 | Identificação do fornecedor | ⏳ | Seção "Quem somos" pronta nos termos. ⏳ Falta nome/razão social, CPF/CNPJ, endereço e e-mail (Decreto 7.962/2013) |
+| 26 | Identificação do fornecedor | 🔧 ⏳ | Nome, CPF e e-mail nos termos, na política e no rodapé da página de vendas. ⏳ Falta o endereço físico (Decreto 7.962/2013, art. 2º) |
 | 27 | Publicidade transparente | ✅ 🔧 | Landing sem números inventados nem promessas falsas. 🔧 Corrigida a frase de cancelamento para refletir o que o sistema faz |
 | 28 | Depoimentos autênticos | ✅ | A landing não usa depoimentos. Se usar no futuro: só reais, com autorização por escrito |
 | 29 | Licenças de uso | 🔧 | `/licencas.txt` gerado a cada build (233 pacotes, todos permissivos: MIT, Apache, BSD, ISC; fontes OFL) |
@@ -47,7 +47,7 @@ Revisado em dezembro de 2026. Legenda: ✅ já estava ok · 🔧 feito nesta rev
 
 ## Pendências da dona do projeto
 
-1. **Identificação do fornecedor (item 26):** mandar nome ou razão social, CPF ou CNPJ, endereço e e-mail de contato. Eles vão para a seção "Quem somos" dos termos e viram o canal para pedidos de dados e cancelamento.
+1. **Endereço físico (item 26):** falta o endereço. Pode ser o de uma sala comercial ou de um endereço fiscal; se abrir um MEI, o CNPJ e o endereço dele podem substituir o CPF e o endereço de casa.
 2. **Verificação em duas etapas (item 38):** ligar no Netlify, na conta Google do Firebase, na Eduzz e no GitHub.
 3. **Termos de proteção de dados dos operadores (item 20):**
    - Google Cloud: no console, IAM e administrador › Configurações › aceitar o *Cloud Data Processing Addendum*.

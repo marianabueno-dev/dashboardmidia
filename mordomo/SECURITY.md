@@ -2,7 +2,7 @@
 
 ## Como avisar sobre uma falha
 
-Encontrou uma falha de segurança? Escreva para o contato em `https://mordomoapp.netlify.app/termos.html#fornecedor`, com o passo a passo para reproduzir. Não divulgue antes da correção. Respondemos em até 3 dias úteis.
+Encontrou uma falha de segurança? Escreva para marianabuenosilva@gmail.com, com o passo a passo para reproduzir. Não divulgue antes da correção. Respondemos em até 3 dias úteis.
 
 ## Quem tem acesso a quê (privilégios administrativos)
 
