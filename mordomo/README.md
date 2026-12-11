@@ -24,6 +24,8 @@ App da casa para os moradores: **agenda** compartilhada, **lista de compras**, *
 - **Privacidade:** a página `/privacidade.html` explica o uso dos dados. Em Moradores, cada pessoa pode **sair da casa** ou **apagar a conta e os dados**. Quando a última pessoa sai, a casa inteira é apagada.
 - **A primeira casa** (versão antiga, de uma casa só) foi migrada automaticamente no primeiro login, com plano completo.
 - **Notificações:** cada pessoa ativa no sininho e escolhe o que recebe. Ninguém recebe aviso do que ela mesma fez.
+- **Compromisso em casa:** no formulário, "Acontece aqui em casa" (campo `home: true`) troca o "Onde" por um selo **Em casa** na agenda e na notificação.
+- **Resumo do fim de semana:** toda sexta às 8h (Brasília) cada casa com compromisso no sábado ou domingo recebe a lista, para todos os moradores e em todos os planos. Dá para desligar no sininho.
 
 **iPhone:** só recebe notificação com o app **instalado na Tela de Início**, pelo Safari: Compartilhar › Adicionar à Tela de Início. Precisa do iOS 16.4 ou mais novo.
 
@@ -102,8 +104,10 @@ mordomo/
 │   ├── track.mjs              # POST /api/track: contador anônimo de visitas e cliques
 │   ├── csp-report.mjs         # POST /api/csp-report: avisos da política de segurança (CSP)
 │   ├── manutencao.mjs         # agendada, diária: apaga o que venceu (prazos da política de privacidade)
-│   └── backup.mjs             # agendada, semanal: cópia do banco no Netlify Blobs (8 últimas)
+│   ├── backup.mjs             # agendada, semanal: cópia do banco no Netlify Blobs (8 últimas)
+│   └── fim-de-semana.mjs      # agendada, sexta 8h: resumo dos compromissos do fim de semana
 ├── server/admin.mjs           # Firebase Admin a partir da variável FIREBASE_SERVICE_ACCOUNT
+├── server/push.mjs            # envio de notificações (usado pela /api/notify e pelo resumo)
 ├── firestore.rules            # quem pode ler e escrever o quê
 ├── tests/                     # testes de segurança (npm test, com os emuladores do Firebase)
 ├── scripts/restore-backup.mjs # restaura um backup

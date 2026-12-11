@@ -5,8 +5,8 @@
  * registro no Firestore (não confia no texto enviado pelo celular), evita
  * notificação repetida e manda o push para os outros moradores.
  */
-import { FieldValue } from "firebase-admin/firestore";
 import { firebase, json } from "../../server/admin.mjs";
+import { pushTargets, sendPush } from "../../server/push.mjs";
 
 const KINDS = {
   avisos: "notices",
@@ -15,9 +15,7 @@ const KINDS = {
   agenda: "events",
   tarefas: "chores",
 };
-const DEFAULT_PREFS = { avisos: true, compras: true, agenda: true, lista: false, tarefas: false };
 const PAID_KINDS = new Set(["avisos", "lista", "compras", "tarefas"]);
-const ORIGIN_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i;
 
 const clip = (s, n) => {
   s = String(s || "").replace(/\s+/g, " ").trim();
@@ -82,46 +80,16 @@ export default async (req) => {
     const who = people.length <= 1 ? people[0] : `${people.slice(0, -1).join(", ")} e ${people[people.length - 1]}`;
     const ddmm = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); return m ? `${m[3]}/${m[2]}` : ""; };
     const q = d.endDate && d.endDate > d.date ? `de ${ddmm(d.date)} a ${ddmm(d.endDate)}` : formatDate(d.date, d.time);
-    title = "📅 Novo compromisso na agenda"; text = clip(`${d.title}${q ? ` · ${q}` : ""} · ${who}`, 160); hash = "agenda";
+    const where = d.home === true ? " · 🏠 em casa" : d.place ? ` · ${clip(d.place, 40)}` : "";
+    title = d.home === true ? "🏠 Novo compromisso em casa" : "📅 Novo compromisso na agenda"; text = clip(`${d.title}${q ? ` · ${q}` : ""} · ${who}${where}`, 180); hash = "agenda";
   }
   else { title = `✅ ${nameOf(d.doneBy)} fez uma tarefa`; text = clip(d.title, 120); hash = "tarefas"; }
 
-  // 5. Para quem
-  const fallbackOrigin = new URL(req.url).origin;
-  const targets = [];
-  const tokensSnap = await casaRef.collection("tokens").get();
-  tokensSnap.forEach((t) => {
-    if (t.id === user.uid) return;
-    const v = t.data() || {};
-    if (!memberUids.includes(t.id)) return; // só moradores atuais
-    if (!{ ...DEFAULT_PREFS, ...(v.prefs || {}) }[kind]) return;
-    const origin = typeof v.origin === "string" && ORIGIN_RE.test(v.origin) ? v.origin : fallbackOrigin;
-    for (const token of Array.isArray(v.tokens) ? v.tokens : []) if (typeof token === "string" && token) targets.push({ ref: t.ref, token, origin });
-  });
+  // 5. Para quem e 6. envio
+  const targets = await pushTargets(casaRef, memberUids, kind, new URL(req.url).origin, user.uid);
   if (!targets.length) return json({ ok: true, sent: 0 });
-
-  // 6. Envio
-  const res = await fb.messaging.sendEach(targets.map((t) => ({
-    token: t.token,
-    notification: { title, body: text },
-    data: { kind, hash },
-    webpush: {
-      notification: { icon: `${t.origin}/icons/icon-192.png`, badge: `${t.origin}/icons/badge-96.png`, tag: kind, renotify: true },
-      fcmOptions: { link: `${t.origin}/#${hash}` },
-    },
-  })));
-  const dead = new Map();
-  res.responses.forEach((r, i) => {
-    if (r.success) return;
-    const code = r.error?.code;
-    if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") {
-      const t = targets[i];
-      const e = dead.get(t.ref.path) || { ref: t.ref, tokens: [] };
-      e.tokens.push(t.token); dead.set(t.ref.path, e);
-    } else console.warn("Falha ao enviar", code, r.error?.message);
-  });
-  for (const { ref, tokens } of dead.values()) await ref.update({ tokens: FieldValue.arrayRemove(...tokens) }).catch(() => {});
-  return json({ ok: true, sent: res.successCount, failed: res.failureCount });
+  const res = await sendPush(fb, targets, { title, body: text, kind, hash });
+  return json({ ok: true, ...res });
 };
 
 export const config = { path: "/api/notify", method: "POST", rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ["ip", "domain"] } };

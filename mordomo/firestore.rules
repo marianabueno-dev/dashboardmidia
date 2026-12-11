@@ -29,7 +29,8 @@ service cloud.firestore {
       function small(d) {
         return okStr(d, 'title', 120) && okStr(d, 'name', 80) && okStr(d, 'text', 1000) && okStr(d, 'place', 120)
           && okStr(d, 'qty', 20) && okStr(d, 'by', 40) && okStr(d, 'who', 40) && okStr(d, 'doneBy', 40)
-          && (!('people' in d) || (d.people is list && d.people.size() <= 10));
+          && (!('people' in d) || (d.people is list && d.people.size() <= 10))
+          && (!('home' in d) || d.home is bool);
       }
       function validCreate() {
         return request.resource.data.uid == request.auth.uid

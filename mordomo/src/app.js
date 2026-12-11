@@ -22,8 +22,9 @@ const PREFS = [
   ["lista", "Item novo na lista de compras"],
   ["agenda", "Novo compromisso na agenda"],
   ["tarefas", "Alguém concluiu uma tarefa"],
+  ["fimdesemana", "Resumo do fim de semana (sexta, 8h)"],
 ];
-const DEFAULT_PREFS = { avisos: true, compras: true, agenda: true, lista: false, tarefas: false };
+const DEFAULT_PREFS = { avisos: true, compras: true, agenda: true, lista: false, tarefas: false, fimdesemana: true };
 const COLS = ["events", "shopping", "chores", "notices"];
 const PAID_COLS = ["shopping", "chores", "notices"];
 const PAID_VIEWS = ["lista", "tarefas", "avisos"];
@@ -163,6 +164,8 @@ const peopleNames = (ids) => {
 };
 const avatars = (ids, cls = "") => (ids.length <= 1 ? avatar(ids[0] || "casa", cls)
   : `<span class="av-stack ${cls}">${ids.slice(0, 3).map((id) => avatar(id, cls)).join("")}${ids.length > 3 ? `<span class="av ${cls} more">+${ids.length - 3}</span>` : ""}</span>`);
+/** Onde é o compromisso: selo "Em casa" ou o lugar digitado (HTML já escapado). */
+const whereHtml = (e) => (e.home ? ` · <em class="at-home">${ic("home", 12)}Em casa</em>` : e.place ? " · " + esc(e.place) : "");
 const evMatches = (e, who) => who === "all" || e.people.includes(who) || e.people.includes("casa");
 
 /* ---------- limpeza dos dados lidos ---------- */
@@ -173,7 +176,7 @@ const clean = {
   events: (d) => {
     const people = (Array.isArray(d.people) ? d.people : [d.who]).filter((x) => typeof x === "string" && x).map((x) => x.slice(0, 128)).slice(0, 12);
     return { id: d.id, title: str(d.title, 120), date: isYmd(d.date) ? d.date : "", endDate: isYmd(d.endDate) ? d.endDate : "",
-      time: isHm(d.time) ? d.time : "", people: people.length ? people : ["casa"], place: str(d.place, 120) };
+      time: isHm(d.time) ? d.time : "", people: people.length ? people : ["casa"], place: str(d.place, 120), home: d.home === true };
   },
   shopping: (d) => ({ id: d.id, name: str(d.name, 80), qty: str(d.qty, 20), done: d.done === true, by: str(d.by, 40), createdAt: num(d.createdAt) }),
   chores: (d) => ({ id: d.id, title: str(d.title, 120), who: str(d.who, 40) || "casa", freq: FREQ[d.freq] ? d.freq : "semanal", done: d.done === true, doneBy: str(d.doneBy, 40), createdAt: num(d.createdAt) }),
@@ -326,7 +329,7 @@ function viewHome() {
       <h2>${todays.length ? `${todays.length} compromisso${todays.length > 1 ? "s" : ""} hoje` : "Dia livre hoje"}</h2></div>
       ${heroArt()}</div>
     <div class="hero-panel">
-      ${upcoming.length ? upcoming.map((e) => `<div class="up-row">${avatars(e.people, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(peopleNames(e.people))}${e.place ? " · " + esc(e.place) : ""}</span></div><div class="when">${isMulti(e)
+      ${upcoming.length ? upcoming.map((e) => `<div class="up-row">${avatars(e.people, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(peopleNames(e.people))}${whereHtml(e)}</span></div><div class="when">${isMulti(e)
         ? `<b>${e.date <= today ? "Até " + esc(dm(evEnd(e))) : esc(shortWhen(e.date))}</b>${e.date <= today ? "em andamento" : "até " + esc(dm(evEnd(e)))}`
         : `<b>${e.time ? esc(e.time) : "Dia todo"}</b>${esc(shortWhen(e.date))}`}</div></div>`).join("")
         : `<div class="hero-empty">Nada marcado pelos próximos dias. Toque em + para adicionar um compromisso.</div>`}
@@ -407,7 +410,7 @@ function viewAgenda() {
     <div class="day-h"><h2>${esc(cap(longDate(S.sel)))}</h2><span>${list.length ? `${list.length} compromisso${list.length > 1 ? "s" : ""}` : ""}</span></div>
     <div class="stack">${list.length ? list.map((e) => {
       const multi = isMulti(e), total = dayDiff(e.date, evEnd(e)) + 1, nth = dayDiff(e.date, S.sel) + 1;
-      return `<div class="card ev">${avatars(e.people, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(peopleNames(e.people))}${e.place ? " · " + esc(e.place) : ""}</span>
+      return `<div class="card ev">${avatars(e.people, "sm")}<div class="t"><b>${esc(e.title)}</b><span>${esc(peopleNames(e.people))}${whereHtml(e)}</span>
         ${multi ? `<span class="range">${esc(dm(e.date))} → ${esc(dm(evEnd(e)))} · dia ${nth} de ${total}</span>` : ""}</div>
         <div class="when">${e.time && (!multi || nth === 1) ? esc(e.time) : "Dia todo"}</div>${delBtn("events", e.id, e.title)}</div>`;
     }).join("")
@@ -518,7 +521,7 @@ function notifSheet() {
     ${canEnable ? `<button class="btn" data-act="push-enable" ${S.push.busy ? "disabled" : ""}>${S.push.busy ? "Ativando…" : "Ativar notificações neste aparelho"}</button>` : ""}
     <div class="field"><span>O QUE VOCÊ QUER RECEBER</span>
       <div class="prefs">${PREFS.map(([k, l]) => `<label class="switch"><span>${l}</span><input type="checkbox" role="switch" data-pref="${k}" ${S.prefs[k] ? "checked" : ""}><i></i></label>`).join("")}</div>
-      <span class="small muted">Vale para todos os seus aparelhos. Você não recebe aviso do que você mesmo fez.</span></div>
+      <span class="small muted">Vale para todos os seus aparelhos. Você não recebe aviso do que você mesmo fez. O resumo do fim de semana vai para todos.</span></div>
     ${pushOn() ? `<button class="text-btn self-start" data-act="push-disable">Desligar neste aparelho</button>` : ""}
     ${S.installEvt ? `<button class="btn ghost" data-act="install">Instalar o app na tela inicial</button>` : ""}
     ${pushOn() ? "" : `<a class="text-btn self-start" href="/conheca#notificacoes">Ver o passo a passo com vídeo</a>`}
@@ -587,12 +590,13 @@ function renderSheet() {
       <div class="opt-row">
         <label class="toggle"><input type="checkbox" name="allDay" data-toggle="time-wrap" data-invert="1"> Dia inteiro</label>
         <label class="toggle"><input type="checkbox" name="multi" data-toggle="end-wrap"> Mais de um dia</label>
+        <label class="toggle"><input type="checkbox" name="home" data-toggle="place-wrap" data-invert="1"> Acontece aqui em casa</label>
       </div>
       <div class="two"><label class="field"><span>COMEÇA NO DIA</span><input type="date" name="date" required value="${S.sel}"></label>
       <label class="field" id="time-wrap"><span>HORA</span><input type="time" name="time"></label>
       <label class="field" id="end-wrap" hidden><span>TERMINA NO DIA</span><input type="date" name="endDate" min="${S.sel}"></label></div>
       <div class="field"><span>QUEM VAI · PODE MARCAR VÁRIAS PESSOAS</span>${peoplePicks(def)}</div>
-      <label class="field"><span>ONDE (opcional)</span><input name="place" maxlength="120" placeholder="Ex.: Clínica do centro"></label>
+      <label class="field" id="place-wrap"><span>ONDE (opcional)</span><input name="place" maxlength="120" placeholder="Ex.: Clínica do centro"></label>
       <div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Salvar</button></div></form>`;
   } else if (k === "chore") {
     h += `<h3>Nova tarefa</h3><form data-form="chore" class="stack" autocomplete="off">
@@ -916,7 +920,8 @@ document.addEventListener("submit", (e) => {
     }
     let people = fd.getAll("people").map(String).filter((x) => x === "casa" || member(x));
     if (!people.length || people.includes("casa")) people = ["casa"];
-    add("events", { title, date, endDate, time, people, who: people[0], place: g("place").slice(0, 120), by }, "agenda");
+    const home = fd.get("home") === "on";
+    add("events", { title, date, endDate, time, people, who: people[0], place: home ? "" : g("place").slice(0, 120), home, by }, "agenda");
     closeSheet(); S.sel = date; const d = parseYmd(date); S.cal = { y: d.getFullYear(), m: d.getMonth() }; render(); toast("Compromisso salvo");
   } else if (k === "chore") {
     const title = g("title").slice(0, 120); if (!title) return;

@@ -80,6 +80,8 @@ check(await fs("PATCH", `/casas/${casa}`, "beto@t.com", { plan: "completo" }, ["
 check(await fs("POST", `/casas/${casa}/events`, "beto@t.com", { title: "x", uid: anaMemberId }) === 403, "Morador não cria compromisso em nome de outra pessoa");
 check(await fs("POST", `/casas/${casa}/events`, "beto@t.com", { title: "Dentista do Beto", date: "2026-12-10", uid: beto, createdAt: Date.now() }) === 200, "Morador cria compromisso válido");
 check(await fs("POST", `/casas/${casa}/events`, "beto@t.com", { title: "x".repeat(5000), uid: beto }) === 403, "Texto gigante é recusado (limite de tamanho)");
+check(await fs("POST", `/casas/${casa}/events`, "beto@t.com", { title: "Visita da avó", date: "2026-12-10", home: true, uid: beto }) === 200, "Compromisso marcado como \"em casa\" é aceito");
+check(await fs("POST", `/casas/${casa}/events`, "beto@t.com", { title: "x", home: "sim", uid: beto }) === 403, "Campo \"em casa\" só aceita sim/não (booleano)");
 check(await fs("POST", `/casas/${casa}/notices`, "beto@t.com", { text: "y".repeat(1001), uid: beto }) === 403, "Aviso com mais de 1000 caracteres é recusado");
 check(await fs("GET", `/casas/${casa}/tokens/${anaMemberId}`, "beto@t.com") === 403, "Morador não lê os aparelhos de outra pessoa");
 check(await fs("PATCH", `/casas/${casa}/tokens/${beto}`, "beto@t.com", { tokens: Array.from({ length: 50 }, (_, i) => "t" + i) }) === 403, "Lista de aparelhos tem limite");
@@ -153,6 +155,26 @@ check(!m.activeUids && m.activeCount?.integerValue === "2" && m.lp_view, "Manute
 check(!(await exists(`/casas/${casa}/notified/velho`)) && await exists(`/casas/${casa}/notified/novo`), "Manutenção: controle de notificações com mais de 30 dias apagado");
 const snap = await snapshot(fb.db);
 check(snap.casas?.[casa] && snap[`casas/${casa}/events`] && !snap.eduzz_log, "Backup: copia casas e subcoleções, sem os logs");
+// Resumo do fim de semana (sexta, 11/12/2026, 8h em Brasília)
+const { weekendDigest, nextWeekend } = await import("../netlify/functions/fim-de-semana.mjs");
+const friday = Date.parse("2026-12-11T11:00:00Z");
+check(JSON.stringify(nextWeekend(friday)) === '{"sat":"2026-12-12","sun":"2026-12-13"}', "Fim de semana: sexta aponta para o sábado e o domingo seguintes");
+await fs("PATCH", `/casas/${casa}/events/fds-a`, "owner", { title: "Almoço na vovó", date: "2026-12-13", time: "12:00", home: true, uid: beto });
+await fs("PATCH", `/casas/${casa}/events/fds-b`, "owner", { title: "Viagem à praia", date: "2026-12-10", endDate: "2026-12-14", uid: beto });
+await fs("PATCH", `/casas/${casa}/events/fds-c`, "owner", { title: "Festa da Lia", date: "2026-12-12", time: "20:00", place: "Salão do prédio", uid: beto });
+await fs("PATCH", `/casas/${casa}/events/fds-d`, "owner", { title: "Feira", date: "2026-12-19", uid: beto });
+await fs("PATCH", `/casas/${casa}/tokens/${anaMemberId}`, "owner", { tokens: ["tok-ana"] });
+await fs("PATCH", `/casas/${casa}/tokens/${beto}`, "owner", { tokens: ["tok-beto"], prefs: { fimdesemana: false } });
+const sent = [];
+const fake = async (_fb, targets, msg) => { sent.push({ tokens: targets.map((t) => t.token), ...msg }); return { sent: targets.length, failed: 0 }; };
+await weekendDigest(fb, friday, fake);
+const msg = sent.find((x) => x.tokens.includes("tok-ana"));
+check(msg && msg.body === "Sáb e dom · Viagem à praia\nSáb 20:00 · Festa da Lia · Salão do prédio\nDom 12:00 · Almoço na vovó · em casa" && /3 compromissos/.test(msg.title),
+  "Fim de semana: lista só o sábado e o domingo, em ordem, com \"em casa\"" + (msg ? "" : " (nada enviado)"));
+check(!sent.some((x) => x.tokens.includes("tok-beto")), "Fim de semana: quem desligou o resumo não recebe");
+const before = sent.length;
+await weekendDigest(fb, friday + 3600000, fake);
+check(sent.length === before, "Fim de semana: não manda duas vezes no mesmo fim de semana");
 const intrusoUid = (await login("intruso@t.com")).uid;
 await runMaintenance(fb, now + 800 * DAY);
 const accs2 = await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-casa/accounts:query`, { method: "POST", headers: { Authorization: "Bearer owner", "content-type": "application/json" }, body: "{}" })).json();
